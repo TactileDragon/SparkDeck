@@ -621,15 +621,20 @@ body.high-contrast .search-results-info {
 }
 
 /* Study/Quiz Mode Overlay */
+/* Fills the window and scrolls by itself, so nothing is cut off at large
+   font sizes or on small screens */
 .mode-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(255, 255, 255, 0.98);
+    background: white;
     z-index: 2000;
     display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+body.mode-open {
+    overflow: hidden;
 }
 
 .mode-overlay.hidden {
@@ -637,17 +642,26 @@ body.high-contrast .search-results-info {
 }
 
 .mode-overlay-content {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     width: 100%;
-    max-width: 700px;
-    background: white;
-    border-radius: 12px;
-    padding: 30px;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
-    border: 2px solid #3498db;
+    padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+             max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+}
+.mode-overlay-content > * {
+    width: 100%;
+    max-width: 900px;
+}
+.mode-overlay .flashcard {
+    flex: 1 0 auto;
 }
 
 .mode-header {
     display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 20px;
@@ -658,6 +672,7 @@ body.high-contrast .search-results-info {
 .mode-header h2 {
     margin: 0;
     color: #2c3e50;
+    overflow-wrap: anywhere;
 }
 
 .mode-close-btn {
@@ -834,6 +849,7 @@ body.high-contrast .search-results-info {
 /* Quiz Results */
 .quiz-results-content {
     text-align: center;
+    justify-content: center;
 }
 
 .quiz-score {
@@ -1094,7 +1110,8 @@ body.high-contrast .search-results-info {
 }
 
 /* Disabled button styles */
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
     opacity: 0.5;
     cursor: not-allowed;
 }
@@ -1149,7 +1166,6 @@ button:disabled {
     --danger-bg: #f8d7da;
     --warning-color: #f39c12;
     --shadow-color: rgba(0, 0, 0, 0.1);
-    --overlay-bg: rgba(255, 255, 255, 0.98);
     --modal-overlay: rgba(0, 0, 0, 0.4);
 }
 
@@ -1172,7 +1188,6 @@ body.dark-mode {
     --danger-bg: #3a1a1a;
     --warning-color: #fbbf24;
     --shadow-color: rgba(0, 0, 0, 0.3);
-    --overlay-bg: rgba(22, 33, 62, 0.98);
     --modal-overlay: rgba(0, 0, 0, 0.6);
 }
 
@@ -1301,13 +1316,13 @@ body.dark-mode .modal-overlay {
     background: var(--modal-overlay);
 }
 
-body.dark-mode .modal, body.dark-mode .mode-overlay-content {
+body.dark-mode .modal {
     background: var(--bg-secondary);
     border-color: var(--accent-color);
 }
 
 body.dark-mode .mode-overlay {
-    background: var(--overlay-bg);
+    background: var(--bg-secondary);
 }
 
 body.dark-mode .mode-header {
@@ -1577,7 +1592,6 @@ body.high-contrast {
     --danger-bg: #330000;
     --warning-color: #ffaa00;
     --shadow-color: none;
-    --overlay-bg: rgba(0, 0, 0, 0.95);
     --modal-overlay: rgba(0, 0, 0, 0.9);
 }
 
@@ -1613,6 +1627,13 @@ body.high-contrast button {
 body.high-contrast button:hover, body.high-contrast button:focus {
     background: var(--accent-hover);
     border-color: var(--accent-hover);
+}
+
+body.high-contrast button[aria-disabled="true"] {
+    background: #000000;
+    color: #cccccc;
+    border: 2px dashed #cccccc;
+    opacity: 1;
 }
 
 body.high-contrast .secondary-btn {
@@ -1659,14 +1680,13 @@ body.high-contrast .flashcard {
     border: 3px solid var(--accent-color);
 }
 
-body.high-contrast .modal, body.high-contrast .mode-overlay-content,
-body.high-contrast .deck-menu {
+body.high-contrast .modal, body.high-contrast .deck-menu {
     background: var(--bg-secondary);
     border: 2px solid var(--accent-color);
 }
 
 body.high-contrast .mode-overlay {
-    background: var(--overlay-bg);
+    background: var(--bg-secondary);
 }
 
 body.high-contrast .quiz-option {

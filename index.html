@@ -741,35 +741,53 @@
         }
 
         /* Study/Quiz Mode Overlay */
+        /* Fills the window and scrolls by itself, so nothing is cut off at large
+           font sizes or on small screens */
         .mode-overlay {
             position: fixed;
             inset: 0;
-            background: rgba(255, 255, 255, 0.98);
+            background: white;
             z-index: 2000;
             display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
+            flex-direction: column;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+        body.mode-open {
+            overflow: hidden;
         }
         .mode-overlay.hidden { display: none; }
         .mode-overlay-content {
+            flex: 1 0 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
             width: 100%;
-            max-width: 700px;
-            background: white;
-            border-radius: 12px;
-            padding: 30px;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
-            border: 2px solid #3498db;
+            padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+                     max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+        }
+        .mode-overlay-content > * {
+            width: 100%;
+            max-width: 900px;
+        }
+        .mode-overlay .flashcard {
+            flex: 1 0 auto;
         }
         .mode-header {
             display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 20px;
             padding-bottom: 15px;
             border-bottom: 2px solid #dee2e6;
         }
-        .mode-header h2 { margin: 0; color: #2c3e50; }
+        .mode-header h2 {
+            margin: 0;
+            color: #2c3e50;
+            overflow-wrap: anywhere;
+        }
         .mode-close-btn {
             width: auto;
             padding: 10px 20px;
@@ -848,7 +866,10 @@
         .quiz-feedback.incorrect #quiz-feedback-text { color: #e74c3c; }
         .quiz-correct-answer { font-size: 16px; color: #555; margin-bottom: 15px; }
         #quiz-next-btn { width: auto; padding: 12px 30px; }
-        .quiz-results-content { text-align: center; }
+        .quiz-results-content {
+            text-align: center;
+            justify-content: center;
+        }
         .quiz-score { font-size: 64px; font-weight: 700; color: #3498db; margin: 30px 0 10px; }
         .quiz-score.excellent { color: #27ae60; }
         .quiz-score.good { color: #3498db; }
@@ -876,7 +897,8 @@
         .quiz-mode-label { display: flex; flex-direction: column; gap: 4px; }
         .quiz-mode-label strong { font-size: 16px; color: #2c3e50; }
         .quiz-mode-label span { font-size: 14px; color: #6c757d; }
-        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        button:disabled,
+        button[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 
         /* Stats Tab Styles */
         .stats-period-filter {
@@ -976,7 +998,6 @@
             --danger-bg: #f8d7da;
             --warning-color: #f39c12;
             --shadow-color: rgba(0, 0, 0, 0.1);
-            --overlay-bg: rgba(255, 255, 255, 0.98);
             --modal-overlay: rgba(0, 0, 0, 0.4);
         }
 
@@ -999,7 +1020,6 @@
             --danger-bg: #3a1a1a;
             --warning-color: #fbbf24;
             --shadow-color: rgba(0, 0, 0, 0.3);
-            --overlay-bg: rgba(22, 33, 62, 0.98);
             --modal-overlay: rgba(0, 0, 0, 0.6);
         }
 
@@ -1115,13 +1135,13 @@
             background: var(--modal-overlay);
         }
 
-        body.dark-mode .modal, body.dark-mode .mode-overlay-content {
+        body.dark-mode .modal {
             background: var(--bg-secondary);
             border-color: var(--accent-color);
         }
 
         body.dark-mode .mode-overlay {
-            background: var(--overlay-bg);
+            background: var(--bg-secondary);
         }
 
         body.dark-mode .mode-header {
@@ -1432,7 +1452,6 @@
             --danger-bg: #330000;
             --warning-color: #ffaa00;
             --shadow-color: none;
-            --overlay-bg: rgba(0, 0, 0, 0.95);
             --modal-overlay: rgba(0, 0, 0, 0.9);
         }
 
@@ -1470,6 +1489,13 @@
             border-color: var(--accent-hover);
         }
 
+        body.high-contrast button[aria-disabled="true"] {
+            background: #000000;
+            color: #cccccc;
+            border: 2px dashed #cccccc;
+            opacity: 1;
+        }
+
         body.high-contrast .nav-tab {
             color: var(--text-primary);
             border-bottom: 3px solid transparent;
@@ -1502,14 +1528,13 @@
             border: 3px solid var(--accent-color);
         }
 
-        body.high-contrast .modal, body.high-contrast .mode-overlay-content,
-        body.high-contrast .deck-menu {
+        body.high-contrast .modal, body.high-contrast .deck-menu {
             background: var(--bg-secondary);
             border: 2px solid var(--accent-color);
         }
 
         body.high-contrast .mode-overlay {
-            background: var(--overlay-bg);
+            background: var(--bg-secondary);
         }
 
         body.high-contrast .quiz-option {
@@ -2742,10 +2767,11 @@ Mitochondria are the powerhouses of the cell."></textarea>
 
     <!-- Study Mode Overlay -->
     <div id="study-overlay" class="mode-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="study-overlay-title">
+        <div class="mode-announcements sr-only" aria-live="polite" aria-atomic="true"></div>
         <div class="mode-overlay-content">
             <header class="mode-header">
                 <h2 id="study-overlay-title">Study Mode</h2>
-                <button id="end-study-btn" type="button" class="mode-close-btn" aria-label="End study session">End Study</button>
+                <button id="end-study-btn" type="button" class="mode-close-btn">Exit Study</button>
             </header>
             <div class="progress" id="study-progress" aria-live="polite"></div>
             <div class="progress-bar">
@@ -2767,10 +2793,11 @@ Mitochondria are the powerhouses of the cell."></textarea>
 
     <!-- Quiz Mode Overlay -->
     <div id="quiz-overlay" class="mode-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="quiz-overlay-title">
+        <div class="mode-announcements sr-only" aria-live="polite" aria-atomic="true"></div>
         <div class="mode-overlay-content">
             <header class="mode-header">
                 <h2 id="quiz-overlay-title">Quiz Mode</h2>
-                <button id="end-quiz-btn" type="button" class="mode-close-btn" aria-label="End quiz">End Quiz</button>
+                <button id="end-quiz-btn" type="button" class="mode-close-btn">Exit Quiz</button>
             </header>
             <div class="progress" id="quiz-progress" aria-live="polite"></div>
             <div class="progress-bar">
@@ -2778,7 +2805,7 @@ Mitochondria are the powerhouses of the cell."></textarea>
             </div>
 
             <div id="quiz-question-container" class="quiz-question-container">
-                <div class="quiz-question" id="quiz-question"></div>
+                <h3 class="quiz-question" id="quiz-question" tabindex="-1"></h3>
 
                 <!-- Multiple Choice Options -->
                 <div id="quiz-mc-options" class="quiz-options hidden" role="radiogroup" aria-label="Answer options">
@@ -2803,6 +2830,7 @@ Mitochondria are the powerhouses of the cell."></textarea>
 
     <!-- Quiz Results Overlay -->
     <div id="quiz-results-overlay" class="mode-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="quiz-results-title">
+        <div class="mode-announcements sr-only" aria-live="polite" aria-atomic="true"></div>
         <div class="mode-overlay-content quiz-results-content">
             <h2 id="quiz-results-title">Quiz Complete!</h2>
             <div class="quiz-score" id="quiz-score"></div>
@@ -2881,6 +2909,7 @@ Mitochondria are the powerhouses of the cell."></textarea>
 
                 <h2>Studying</h2>
                 <ul>
+                    <li>Study fills the whole window, and the rest of the app is out of the way until you select <strong>Exit Study</strong> or press Escape. You then return to the button you started from.</li>
                     <li>Cards are shuffled unless you turned shuffle off for that deck.</li>
                     <li>Use Flip to switch between the front and back, and Previous or Next to move between cards.</li>
                     <li>Your place in the deck is shown and announced as you go.</li>
@@ -2891,6 +2920,7 @@ Mitochondria are the powerhouses of the cell."></textarea>
                     <li><strong>Multiple Choice:</strong> pick the right answer from 4 options.</li>
                     <li><strong>Written:</strong> type your answer. Small differences in spelling and punctuation are accepted.</li>
                     <li><strong>Mixed:</strong> a random mix of both.</li>
+                    <li>A quiz fills the whole window too, including your results. Select <strong>Exit Quiz</strong> or press Escape to leave early.</li>
                 </ul>
 
                 <h2>Stats</h2>
