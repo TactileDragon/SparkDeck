@@ -2224,3 +2224,254 @@ body.dark-mode .csv-format-help summary {
 body.high-contrast .csv-format-help summary {
     color: #ffff00;
 }
+
+/* ========================================
+   High contrast: every screen
+   In this mode, always set a text color and its background together.
+   Setting only one of the two is what used to hide text (white on white,
+   yellow on yellow). Targets: 7:1 for text, 3:1 for borders and focus rings.
+   ======================================== */
+body.high-contrast {
+    --danger-color: #ff8080;     /* 8.7:1 on black; pure red was 5.3:1 */
+    color-scheme: dark;          /* dark native dropdowns, checkboxes, scroll bars */
+    accent-color: #ffff00;
+}
+
+/* Text that kept its light-mode gray or navy color */
+body.high-contrast h4,
+body.high-contrast .deck-title,
+body.high-contrast .folder-card-title,
+body.high-contrast .empty-state,
+body.high-contrast .breadcrumb-item,
+body.high-contrast .breadcrumb-item[aria-current="page"],
+body.high-contrast .breadcrumb-separator,
+body.high-contrast .progress,
+body.high-contrast .setting-description,
+body.high-contrast .stats-card-label,
+body.high-contrast .user-email,
+body.high-contrast .auth-header p,
+body.high-contrast .auth-toggle,
+body.high-contrast .auth-divider,
+body.high-contrast .password-rules-intro,
+body.high-contrast .password-rules,
+body.high-contrast .quiz-score-breakdown,
+body.high-contrast .quiz-mode-label strong,
+body.high-contrast .quiz-mode-label span {
+    color: #ffffff;
+}
+body.high-contrast .password-rules li.rule-met {
+    color: #00ff00;
+}
+body.high-contrast input::placeholder,
+body.high-contrast textarea::placeholder {
+    color: #cccccc;
+    opacity: 1;
+}
+body.high-contrast .auth-divider::before,
+body.high-contrast .auth-divider::after,
+body.high-contrast .deck-menu-separator {
+    background: #ffffff;
+}
+
+/* Boxes that kept a light background under white text */
+body.high-contrast .stats-summary,
+body.high-contrast .quiz-question,
+body.high-contrast .quiz-mode-option,
+body.high-contrast .quiz-mode-option:hover {
+    background: #1a1a1a;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+}
+body.high-contrast .quiz-mode-option:has(input:checked) {
+    background: #000000;
+    border-color: #ffff00;
+}
+body.high-contrast .deck-card.editing {
+    background: #000000;
+    border-color: #ffff00;
+    box-shadow: none;
+}
+body.high-contrast .search-results-info.no-results {
+    background: #000000;
+    color: #ffffff;
+}
+
+/* Help */
+body.high-contrast #help-modal {
+    color: #ffffff;
+}
+body.high-contrast #help-modal .modal-dialog {
+    background: #000000;
+    color: #ffffff;
+    border-color: #ffff00;
+}
+body.high-contrast #help-modal .modal-header,
+body.high-contrast #help-modal .modal-body h2 {
+    border-color: #ffffff;
+}
+body.high-contrast #help-modal .close-btn {
+    background: #ffff00;
+    color: #000000;
+    border-color: #ffff00;
+}
+
+/* Buttons drawn as links: yellow text on the page, black on yellow when
+   pointed at or focused */
+body.high-contrast .auth-toggle button,
+body.high-contrast .breadcrumb-link,
+body.high-contrast .clear-filters-btn {
+    background: transparent;
+    color: #ffff00;
+}
+body.high-contrast .auth-toggle button {
+    border-color: transparent;
+}
+body.high-contrast .auth-toggle button:hover,
+body.high-contrast .auth-toggle button:focus,
+body.high-contrast .breadcrumb-link:hover,
+body.high-contrast .breadcrumb-link:focus,
+body.high-contrast .clear-filters-btn:hover,
+body.high-contrast .clear-filters-btn:focus,
+body.high-contrast .deck-menu-btn:hover,
+body.high-contrast .deck-menu-btn:focus,
+body.high-contrast .stats-period-btn:focus,
+body.high-contrast .nav-tab:hover,
+body.high-contrast .nav-tab:focus,
+body.high-contrast .verify-banner .secondary-btn:hover,
+body.high-contrast .verify-banner .secondary-btn:focus {
+    background: #ffff00;
+    color: #000000;
+    border-color: #ffff00;
+}
+body.high-contrast .verify-banner .secondary-btn {
+    background: #000000;
+    color: #ffff00;
+    border-color: #ffff00;
+}
+
+/* Folder cards: the whole card is one big button */
+body.high-contrast .folder-card-button {
+    background: transparent;
+    color: #ffffff;
+    border-color: transparent;
+}
+body.high-contrast .folder-card-button:hover,
+body.high-contrast .folder-card-button:focus {
+    background: #000000;
+    color: #ffffff;
+    border-color: #ffff00;
+}
+
+/* Deck actions menu */
+body.high-contrast .deck-menu-item {
+    background: #000000;
+    color: #ffffff;
+    border-color: transparent;
+}
+body.high-contrast .deck-menu-item--danger {
+    color: #ff8080;
+}
+body.high-contrast .deck-menu-item:hover,
+body.high-contrast .deck-menu-item:focus {
+    background: #ffff00;
+    color: #000000;
+}
+
+/* Quiz: the letter, the border, and the wording all change with the result */
+body.high-contrast .quiz-option:hover,
+body.high-contrast .quiz-option:focus {
+    background: #000000;
+    color: #ffffff;
+}
+body.high-contrast .quiz-option.disabled {
+    opacity: 1;
+}
+body.high-contrast .quiz-option.correct {
+    background: #003300;
+    border-color: #00ff00;
+}
+body.high-contrast .quiz-option.incorrect {
+    background: #330000;
+    border-color: #ff8080;
+}
+body.high-contrast .quiz-option-letter {
+    background: #ffff00;
+    color: #000000;
+}
+body.high-contrast .quiz-option.correct .quiz-option-letter {
+    background: #00ff00;
+}
+body.high-contrast .quiz-option.incorrect .quiz-option-letter {
+    background: #ff8080;
+}
+body.high-contrast .quiz-feedback.correct,
+body.high-contrast .quiz-feedback.incorrect {
+    background: #000000;
+    color: #ffffff;
+}
+body.high-contrast .quiz-feedback.correct {
+    border-color: #00ff00;
+}
+body.high-contrast .quiz-feedback.incorrect {
+    border-color: #ff8080;
+}
+body.high-contrast .quiz-feedback.correct #quiz-feedback-text {
+    color: #00ff00;
+}
+body.high-contrast .quiz-feedback.incorrect #quiz-feedback-text {
+    color: #ff8080;
+}
+body.high-contrast .quiz-correct-answer {
+    color: #ffffff;
+}
+body.high-contrast .quiz-score,
+body.high-contrast .quiz-score.good,
+body.high-contrast .quiz-score.needs-work {
+    color: #ffff00;
+}
+body.high-contrast .quiz-score.excellent {
+    color: #00ff00;
+}
+body.high-contrast .quiz-score.poor {
+    color: #ff8080;
+}
+body.high-contrast #quiz-retry-btn,
+body.high-contrast #quiz-retry-btn:hover,
+body.high-contrast #quiz-retry-btn:focus {
+    background: #ffff00;
+    color: #000000;
+    border-color: #ffff00;
+}
+
+/* Unavailable buttons: full-strength text and a dashed border instead of
+   fading the whole button */
+body.high-contrast button:disabled,
+body.high-contrast button:disabled:hover {
+    background: #000000;
+    color: #cccccc;
+    border: 2px dashed #cccccc;
+    opacity: 1;
+}
+
+/* Focus ring on everything that can take focus, not only buttons and fields */
+body.high-contrast a:focus-visible,
+body.high-contrast summary:focus-visible,
+body.high-contrast [tabindex]:focus-visible,
+body.high-contrast #help-modal .modal-body:focus-visible {
+    outline: 3px solid #ffff00;
+    outline-offset: 3px;
+}
+body.high-contrast #help-modal .modal-body:focus-visible {
+    outline-offset: -3px;
+}
+body.high-contrast .quiz-mode-option:has(input:focus) {
+    outline: 3px solid #ffff00;
+    outline-offset: 3px;
+    box-shadow: none;
+}
+body.high-contrast .segmented input:focus-visible + span {
+    outline-color: #ffff00;
+}
+body.high-contrast .segmented input:checked:focus-visible + span {
+    outline-color: #000000;
+}
