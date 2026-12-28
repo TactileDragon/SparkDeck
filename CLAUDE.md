@@ -376,7 +376,7 @@ class SparkDeckApp {
 Sophisticated exam-like quiz system with three modes:
 
 - **Multiple Choice**: Pick from 4 options with smart distractor generation
-- **Written**: Type answer with fuzzy matching (80% keyword threshold, punctuation/whitespace tolerant)
+- **Written**: Type answer with fuzzy matching (80% keyword threshold, punctuation/whitespace tolerant). Number words and digits are the same answer (`numberWordsToDigits()`), and a different number is always wrong
 - **Mixed**: Half of each, in a random order
 
 **What is heard** (keep to one utterance per step):
