@@ -339,6 +339,46 @@
             background: #f8f9fa;
         }
 
+        /* Message box for notify(). One look for every theme: white on black is
+           readable on all of them. It never takes clicks away from what is under it. */
+        .notice {
+            position: fixed;
+            top: max(12px, env(safe-area-inset-top));
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 3000;
+            width: max-content;
+            max-width: min(600px, calc(100vw - 24px));
+            padding: 14px 20px;
+            background: #000000;
+            color: #ffffff;
+            border: 3px solid #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 0 0 2px #000000, 0 6px 24px rgba(0, 0, 0, 0.4);
+            font-size: 1.125em;
+            font-weight: 600;
+            text-align: center;
+            overflow-wrap: anywhere;
+            pointer-events: none;
+        }
+        .notice.hidden {
+            display: none;
+        }
+
+        /* Quiz answers: the first line of text sits level with its letter */
+        .quiz-option .quiz-option-text {
+            padding-top: calc(18px - 0.75em);
+        }
+
+        /* Create Deck: room between a field and the next label or button */
+        #create-tab .section > label:not(:first-child) {
+            margin-top: 18px;
+        }
+        #create-tab .section > textarea + button,
+        #create-tab .section > input + .button-group {
+            margin-top: 14px;
+        }
+
         /* Accessible generic modal */
         .modal-overlay {
             position: fixed;
@@ -394,6 +434,17 @@
             gap: 15px;
             margin-bottom: 10px;
             flex-wrap: wrap;
+        }
+
+        /* On narrow screens the category filter gets a line of its own */
+        @media (max-width: 640px) {
+            .search-input-wrapper,
+            .filter-wrapper {
+                flex: 1 1 100%;
+            }
+            .filter-wrapper select {
+                flex: 1;
+            }
         }
 
         /* Search Results Section */
@@ -2769,6 +2820,8 @@
     <!-- Screen reader announcements. Kept outside every screen so it is never
          inside a hidden section (hidden live regions are not spoken). -->
     <div aria-live="polite" aria-atomic="true" class="sr-only" id="announcements"></div>
+    <!-- What notify() shows on screen. Hidden from screen readers, which hear it from #announcements -->
+    <div id="notice" class="notice hidden" aria-hidden="true"></div>
 
     <!-- Auth Screen (shown when not signed in) -->
     <div id="auth-screen" class="auth-container">

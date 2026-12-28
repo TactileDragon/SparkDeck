@@ -309,6 +309,7 @@ class SparkDeckApp {
         this.statsCardsStudied = document.getElementById('stats-cards-studied');
         this.statsSummary = document.getElementById('stats-summary');
         this.resetStatsBtn = document.getElementById('reset-stats-btn');
+        this.notice = document.getElementById('notice');
 
         // Generic modal elements (used for prompts/confirmations)
         this.modal = document.getElementById('app-modal');
@@ -906,6 +907,24 @@ class SparkDeckApp {
         }
     }
 
+    // Announce a message and show it on screen as well. Use it instead of announce()
+    // for a warning, an error, or a result that nothing else on screen shows.
+    notify(message) {
+        this.announce(message);
+        if (!this.notice) return;
+        // The box is aria-hidden: announce() has already spoken the same words
+        this.notice.textContent = message;
+        this.notice.classList.remove('hidden');
+        clearTimeout(this._noticeTimer);
+        this._noticeTimer = setTimeout(() => {
+            this.notice.classList.add('hidden');
+        }, Math.max(8000, message.length * 120));
+    }
+
+    countCards(count) {
+        return `${count} card${count === 1 ? '' : 's'}`;
+    }
+
     // Settings persistence
     loadSettings() {
         try {
@@ -1343,7 +1362,7 @@ class SparkDeckApp {
         this.stats = { studySessions: [] };
         this.saveStats();
         this.renderStats();
-        this.announce('Stats have been reset');
+        this.notify('Stats have been reset');
     }
 
     // Stats tab toggle
@@ -1560,7 +1579,7 @@ class SparkDeckApp {
             f.parentFolderId === parentFolderId
         );
         if (dup) {
-            this.announce(`A folder named "${finalName}" already exists in this location.`);
+            this.notify(`A folder named "${finalName}" already exists in this location.`);
             if (applyToSelect) {
                 applyToSelect.value = dup.id;
             }
@@ -1585,7 +1604,7 @@ class SparkDeckApp {
             }
             if (focusSelectAfter) (applyToSelect || this.deckFolder).focus();
         } else {
-            this.announce('Error saving folder. Please try again.');
+            this.notify('Error saving folder. Please try again.');
         }
     }
 
@@ -1602,7 +1621,7 @@ class SparkDeckApp {
         const finalName = newName.trim();
         const dup = this.folders.find(f => f.id !== folderId && f.parentFolderId === folder.parentFolderId && f.name.toLowerCase() === finalName.toLowerCase());
         if (dup) {
-            this.announce(`A folder named "${finalName}" already exists.`);
+            this.notify(`A folder named "${finalName}" already exists.`);
             return;
         }
         folder.name = finalName;
@@ -2398,7 +2417,7 @@ class SparkDeckApp {
         const newFolderName = newFolderId
             ? (this.folders.find(f => f.id === newFolderId)?.name || 'Unknown')
             : '(No folder)';
-        this.announce(`Moved "${deck.name}" to ${newFolderName}.`);
+        this.notify(`Moved "${deck.name}" to ${newFolderName}.`);
     }
 
     setCreationMode(mode) {
@@ -2514,7 +2533,7 @@ class SparkDeckApp {
         const mediaUrl = this.cardMediaInput ? this.cardMediaInput.value.trim() : '';
 
         if (!front || !back) {
-            this.announce('Please fill in both the front and back of the card.');
+            this.notify('Please fill in both the front and back of the card.');
             if (!front) this.cardFront.focus();
             else this.cardBack.focus();
             return;
@@ -2528,12 +2547,12 @@ class SparkDeckApp {
         if (this.editingCardIndex !== null) {
             // Update existing card
             this.tempCards[this.editingCardIndex] = cardData;
-            this.announce(`Card ${this.editingCardIndex + 1} updated.`);
+            this.notify(`Card ${this.editingCardIndex + 1} updated.`);
             this.editingCardIndex = null;
         } else {
             // Add new card
             this.tempCards.push(cardData);
-            this.announce(`Card added. You now have ${this.tempCards.length} cards.`);
+            this.notify(`Card added. You now have ${this.countCards(this.tempCards.length)}.`);
         }
 
         // Clear form
@@ -2600,7 +2619,7 @@ class SparkDeckApp {
         } else {
             this.showPreview();
         }
-        this.announce(`Card removed. ${this.tempCards.length} cards remaining.`);
+        this.notify(`Card removed. ${this.countCards(this.tempCards.length)} remaining.`);
     }
 
     saveDeck() {
@@ -2610,13 +2629,13 @@ class SparkDeckApp {
         const shuffle = this.deckShuffle ? this.deckShuffle.checked : true;
 
         if (!name) {
-            this.announce('Please enter a deck name.');
+            this.notify('Please enter a deck name.');
             this.deckName.focus();
             return;
         }
 
         if (this.tempCards.length === 0) {
-            this.announce('Please create at least one card before saving.');
+            this.notify('Please create at least one card before saving.');
             return;
         }
 
@@ -2631,12 +2650,12 @@ class SparkDeckApp {
             // Keep original created date
 
             if (this.saveDecks()) {
-                this.announce(`Deck "${name}" updated successfully with ${this.tempCards.length} cards.`);
+                this.notify(`Deck "${name}" updated successfully with ${this.countCards(this.tempCards.length)}.`);
                 this.renderDecks();
                 this.resetCreateForm();
                 this.switchTab('decks');
             } else {
-                this.announce('Error saving deck. Please try again.');
+                this.notify('Error saving deck. Please try again.');
             }
         } else {
             // Create new deck
@@ -2644,12 +2663,12 @@ class SparkDeckApp {
 
             this.decks.push(deck);
             if (this.saveDecks()) {
-                this.announce(`Deck "${name}" saved successfully with ${this.tempCards.length} cards.`);
+                this.notify(`Deck "${name}" saved successfully with ${this.countCards(this.tempCards.length)}.`);
                 this.renderDecks();
                 this.resetCreateForm();
                 this.switchTab('decks');
             } else {
-                this.announce('Error saving deck. Please try again.');
+                this.notify('Error saving deck. Please try again.');
             }
         }
     }
@@ -2699,7 +2718,7 @@ class SparkDeckApp {
         this.saveDecks();
         this.renderDecks();
         const state = deck.shuffle ? 'enabled' : 'disabled';
-        this.announce(`Shuffle ${state} for "${deck.name}".`);
+        this.notify(`Shuffle ${state} for "${deck.name}".`);
     }
 
     async deleteDeck(index) {
@@ -2780,7 +2799,7 @@ class SparkDeckApp {
     startStudy(deckIndex) {
         const deck = this.decks[deckIndex];
         if (!deck || !deck.cards || deck.cards.length === 0) {
-            this.announce('This deck has no cards to study.');
+            this.notify('This deck has no cards to study.');
             return;
         }
         // Prevent double-click re-entry
@@ -2984,7 +3003,7 @@ class SparkDeckApp {
 
         const deck = this.decks[deckIndex];
         if (!deck || deck.cards.length < 4) {
-            this.announce('You need at least 4 cards to start a quiz.');
+            this.notify('You need at least 4 cards to start a quiz.');
             return;
         }
 
@@ -3416,7 +3435,7 @@ class SparkDeckApp {
 
         const userAnswer = this.quizAnswerInput.value.trim();
         if (!userAnswer) {
-            this.announce('Please enter an answer.');
+            this.notify('Please enter an answer.');
             return;
         }
 
@@ -3756,7 +3775,7 @@ SparkDeckApp.prototype._closeModal = function() {
 SparkDeckApp.prototype.exportDeck = function(deckIndex) {
     const deck = this.decks[deckIndex];
     if (!deck) {
-        this.announce('Deck not found.');
+        this.notify('Deck not found.');
         return;
     }
 
@@ -3777,14 +3796,14 @@ SparkDeckApp.prototype.exportDeck = function(deckIndex) {
 
     // Delay announcement to let menu close/blur events settle for screen readers
     setTimeout(() => {
-        this.announce(`Downloading ${filename}. Check your Downloads folder.`);
+        this.notify(`Downloading ${filename}. Check your Downloads folder.`);
     }, 150);
 };
 
 // Export all data (decks + folders) as JSON file
 SparkDeckApp.prototype.exportAllData = function() {
     if (this.decks.length === 0 && this.folders.length === 0) {
-        this.announce('No data to export.');
+        this.notify('No data to export.');
         return;
     }
 
@@ -3813,7 +3832,7 @@ SparkDeckApp.prototype.exportAllData = function() {
     const date = new Date().toISOString().split('T')[0];
     const filename = `sparkdeck-backup-${date}.json`;
     this._downloadJSON(exportData, filename);
-    this.announce(`Downloading ${filename}. Contains ${this.decks.length} decks and ${this.folders.length} folders.`);
+    this.notify(`Downloading ${filename}. Contains ${this.decks.length} decks and ${this.folders.length} folders.`);
 };
 
 // Helper: full folder path for a deck, like "Science / Biology", or "" at top level
@@ -3890,7 +3909,7 @@ SparkDeckApp.prototype._buildText = function(decks) {
 // Export all decks as a CSV spreadsheet.
 SparkDeckApp.prototype.exportAllAsCSV = function() {
     if (this.decks.length === 0) {
-        this.announce('No decks to export.');
+        this.notify('No decks to export.');
         return;
     }
     document.activeElement?.blur();
@@ -3898,13 +3917,13 @@ SparkDeckApp.prototype.exportAllAsCSV = function() {
     const date = new Date().toISOString().split('T')[0];
     const filename = `sparkdeck-cards-${date}.csv`;
     this._downloadFile(text, filename, 'text/csv;charset=utf-8');
-    this.announce(`Downloading ${filename}. Contains ${this.decks.length} decks and ${cardCount} cards.`);
+    this.notify(`Downloading ${filename}. Contains ${this.decks.length} decks and ${cardCount} cards.`);
 };
 
 // Export all decks as a plain text file.
 SparkDeckApp.prototype.exportAllAsText = function() {
     if (this.decks.length === 0) {
-        this.announce('No decks to export.');
+        this.notify('No decks to export.');
         return;
     }
     document.activeElement?.blur();
@@ -3912,14 +3931,14 @@ SparkDeckApp.prototype.exportAllAsText = function() {
     const date = new Date().toISOString().split('T')[0];
     const filename = `sparkdeck-cards-${date}.txt`;
     this._downloadFile(text, filename, 'text/plain;charset=utf-8');
-    this.announce(`Downloading ${filename}. Contains ${this.decks.length} decks and ${cardCount} cards.`);
+    this.notify(`Downloading ${filename}. Contains ${this.decks.length} decks and ${cardCount} cards.`);
 };
 
 // Export one deck as CSV ('csv') or plain text ('text').
 SparkDeckApp.prototype.exportDeckAs = function(deckIndex, format) {
     const deck = this.decks[deckIndex];
     if (!deck) {
-        this.announce('Deck not found.');
+        this.notify('Deck not found.');
         return;
     }
     const base = deck.name.replace(/[^a-z0-9]/gi, '-');
@@ -3928,7 +3947,7 @@ SparkDeckApp.prototype.exportDeckAs = function(deckIndex, format) {
     this._downloadFile(built.text, filename, format === 'csv' ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8');
     // Delay announcement to let menu close/blur events settle for screen readers
     setTimeout(() => {
-        this.announce(`Downloading ${filename}. Check your Downloads folder.`);
+        this.notify(`Downloading ${filename}. Check your Downloads folder.`);
     }, 150);
 };
 
@@ -4047,7 +4066,7 @@ SparkDeckApp.prototype._handleImportFile = async function(event) {
 SparkDeckApp.prototype._importSingleDeck = async function(data) {
     const deck = data.deck;
     if (!deck || !deck.name || !Array.isArray(deck.cards)) {
-        this.announce('Invalid deck data.');
+        this.notify('Invalid deck data.');
         return;
     }
 
@@ -4057,7 +4076,7 @@ SparkDeckApp.prototype._importSingleDeck = async function(data) {
     const safeCards = this._sanitizeCards(deck.cards);
 
     if (!safeName) {
-        this.announce('Invalid deck name.');
+        this.notify('Invalid deck name.');
         return;
     }
 
@@ -4097,14 +4116,14 @@ SparkDeckApp.prototype._importSingleDeck = async function(data) {
         this.renderDecks();
         this._reportImport(`Imported the deck "${safeName}" with ${safeCards.length} card${safeCards.length !== 1 ? 's' : ''}.`, 'success');
     } else {
-        this.announce('Error saving imported deck.');
+        this.notify('Error saving imported deck.');
     }
 };
 
 // Import a full backup
 SparkDeckApp.prototype._importBackup = async function(data) {
     if (!Array.isArray(data.decks)) {
-        this.announce('Invalid backup data.');
+        this.notify('Invalid backup data.');
         return;
     }
 
@@ -4200,7 +4219,7 @@ SparkDeckApp.prototype._importBackup = async function(data) {
         }
         this._reportImport(message + '.', 'success');
     } else {
-        this.announce('Error saving imported data.');
+        this.notify('Error saving imported data.');
     }
 };
 
