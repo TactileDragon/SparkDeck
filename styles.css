@@ -636,6 +636,7 @@ body.high-contrast .search-results-info {
     display: flex;
     flex-direction: column;
     overflow-y: auto;
+    scrollbar-gutter: stable; /* nothing moves sideways when a scrollbar appears */
     overscroll-behavior: contain;
 }
 body.mode-open {
