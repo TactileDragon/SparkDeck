@@ -3561,30 +3561,128 @@ class SparkDeckApp {
             .replace(/\s+/g, ' ') // Normalize whitespace
             .replace(/^(the|an|a) (?=.)/, ''); // "Sock" is as good as "The sock"
 
-        const normalizedUser = normalize(userAnswer);
-        const normalizedCorrect = normalize(correctAnswer);
-
         // Exact match
+        const plainCorrect = normalize(correctAnswer);
+        if (normalize(userAnswer) === plainCorrect) return true;
+
+        // From here on "eleven" and "11" are the same word
+        const normalizedUser = normalize(this.numberWordsToDigits(userAnswer));
+        const normalizedCorrect = normalize(this.numberWordsToDigits(correctAnswer));
         if (normalizedUser === normalizedCorrect) return true;
 
         // Numbers can't be close enough: "3 dots" is not "4 dots"
         const hasDigit = (word) => /\d/.test(word);
         const givenWords = normalizedUser.split(' ');
-        if (!normalizedCorrect.split(' ').filter(hasDigit).every(n => givenWords.includes(n))) return false;
+        const givenNumbers = givenWords.filter(hasDigit);
+        const correctNumbers = normalizedCorrect.split(' ').filter(hasDigit);
+        // "The red one" has no number in it, so leaving that "one" out is fine
+        const required = givenNumbers.length === 0 && /\bone\b/.test(plainCorrect)
+            ? correctNumbers.filter(n => n !== '1')
+            : correctNumbers;
+        if (!required.every(n => givenNumbers.includes(n))) return false;
 
         // Check if user answer contains all key words from correct answer (80%+ match)
-        const correctWords = normalizedCorrect.split(' ').filter(w => w.length > 2);
-        const userWords = givenWords.filter(w => w.length > 2);
+        const isKeyWord = (word) => word.length > 2 || hasDigit(word);
+        const correctWords = normalizedCorrect.split(' ').filter(isKeyWord);
+        const userWords = givenWords.filter(isKeyWord);
 
-        if (correctWords.length === 0) return normalizedUser === normalizedCorrect;
+        if (correctWords.length === 0) return false;
+
+        // When the answer is only a number, "11 dots" is fine but "11 or 12" is a guess
+        if (correctWords.every(hasDigit)) return givenNumbers.join(' ') === correctNumbers.join(' ');
 
         const matchedWords = correctWords.filter(word =>
             // Part of a word counts only if it is most of the word
-            userWords.some(uw => uw.includes(word) ||
-                (word.includes(uw) && uw.length >= word.length * 0.6))
+            userWords.some(uw => uw === word || (!hasDigit(word) && (uw.includes(word) ||
+                (word.includes(uw) && uw.length >= word.length * 0.6))))
         );
 
         return matchedWords.length / correctWords.length >= 0.8;
+    }
+
+    // Write the numbers in a text as digits: "Twenty-one dots" becomes "21 dots".
+    // Handles whole numbers up to the billions, and years like "nineteen eighty-four".
+    numberWordsToDigits(text) {
+        const small = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+            'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+        const tens = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+        const scales = new Map([['thousand', 1e3], ['million', 1e6], ['billion', 1e9]]);
+
+        // "Twenty-one" and "four-leaf" are two words each
+        const names = [...small, ...tens, 'hundred', ...scales.keys()].join('|');
+        const tokens = text.toLowerCase().trim()
+            .replace(new RegExp(`\\b(${names}|\\d+)[-\u2010-\u2015](?=\\w)`, 'g'), '$1 ')
+            .split(/\s+/);
+
+        let at = 0;
+        // The word at a position, or '' past the end. Inside a number, punctuation
+        // ends it: "ten, twelve" is two numbers.
+        const word = (i) => (tokens[i] || '').replace(/[^\w]/g, '');
+        const next = () => (/\w$/.test(tokens[at - 1]) ? word(at) : '');
+        const isUnit = (w) => small.indexOf(w) > 0 && small.indexOf(w) < 10;
+        const isMultiplier = (w) => w === 'hundred' || scales.has(w);
+        const startsNumber = (w) => small.includes(w) || tens.includes(w);
+
+        const readUnder100 = (first) => {
+            at++;
+            if (small.includes(first)) return small.indexOf(first);
+            const value = (tens.indexOf(first) + 2) * 10;
+            return isUnit(next()) ? value + small.indexOf(word(at++)) : value;
+        };
+
+        // "One hundred and five": the "and" belongs to the number
+        const skipAnd = () => {
+            if (next() === 'and' && /\w$/.test(tokens[at]) && startsNumber(word(at + 1))) at++;
+        };
+
+        const readUnder1000 = (first) => {
+            let value;
+            if (startsNumber(first)) value = readUnder100(first);
+            else if (first === 'hundred') value = 1;
+            else { value = first === 'a' ? 1 : Number(first); at++; } // "a hundred", "5 million"
+
+            if (first === 'hundred' || next() === 'hundred') {
+                at++;
+                skipAnd();
+                return value * 100 + (startsNumber(next()) ? readUnder100(word(at)) : 0);
+            }
+            // Years are read in two halves: "nineteen eighty-four"
+            const second = next();
+            if (value >= 10 && startsNumber(first) && (tens.includes(second) || small.indexOf(second) >= 10)) {
+                return value * 100 + readUnder100(second);
+            }
+            return value;
+        };
+
+        const readNumber = (first) => {
+            let total = 0;
+            let value = scales.has(first) ? 1 : readUnder1000(first);
+            let scale = scales.get(scales.has(first) ? first : next());
+            while (scale) {
+                at++;
+                total += value * scale;
+                value = 0;
+                skipAnd();
+                if (!startsNumber(next())) break;
+                value = readUnder1000(word(at));
+                scale = scales.get(next());
+            }
+            return total + value;
+        };
+
+        const result = [];
+        while (at < tokens.length) {
+            const w = word(at);
+            const joins = /\w$/.test(tokens[at]) && isMultiplier(word(at + 1));
+            // "No one" is a person, not a number
+            const isPerson = w === 'one' && /^(no|any|every|some)$/.test(word(at - 1));
+            if ((startsNumber(w) && !isPerson) || isMultiplier(w) || (joins && /^(a|\d+)$/.test(w))) {
+                result.push(readNumber(w));
+            } else {
+                result.push(tokens[at++]);
+            }
+        }
+        return result.join(' ');
     }
 
     showQuizFeedback(isCorrect, correctAnswer) {
