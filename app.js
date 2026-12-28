@@ -179,7 +179,6 @@ class SparkDeckApp {
         this.renderDecks();
         this.updateMuteButton();
         this.updateStatsToggleButton();
-        this.updateFlashFuryButton();
         this.applyStatsTabVisibility();
         this.applyAllVisionSettings();
         this.renderStats();
@@ -277,8 +276,6 @@ class SparkDeckApp {
         this.quizScoreEl = document.getElementById('quiz-score');
         this.quizScoreBreakdown = document.getElementById('quiz-score-breakdown');
         this.quizReviewBtn = document.getElementById('quiz-review-btn');
-        this.quizRetryBtn = document.getElementById('quiz-retry-btn');
-        this.quizBackBtn = document.getElementById('quiz-back-btn');
 
         // Quiz review elements
         this.quizReviewOverlay = document.getElementById('quiz-review-overlay');
@@ -305,7 +302,6 @@ class SparkDeckApp {
         this.muteToggleBtn = document.getElementById('mute-toggle-btn');
 
         // Quiz settings
-        this.flashFuryBtn = document.getElementById('flashfury-btn');
 
         // Vision settings elements
         this.darkModeBtn = document.getElementById('dark-mode-btn');
@@ -540,11 +536,6 @@ class SparkDeckApp {
             this.muteToggleBtn.addEventListener('click', () => this.toggleMute());
         }
 
-        // FlashFury mode toggle
-        if (this.flashFuryBtn) {
-            this.flashFuryBtn.addEventListener('click', () => this.toggleFlashFury());
-        }
-
         // Vision settings toggles
         if (this.darkModeBtn) {
             this.darkModeBtn.addEventListener('click', () => this.toggleDarkMode());
@@ -588,12 +579,13 @@ class SparkDeckApp {
         document.querySelectorAll('.quiz-review-close').forEach(btn => {
             btn.addEventListener('click', () => this.closeQuizReview());
         });
-        if (this.quizRetryBtn) {
-            this.quizRetryBtn.addEventListener('click', () => this.retryQuiz());
-        }
-        if (this.quizBackBtn) {
-            this.quizBackBtn.addEventListener('click', () => this.exitQuizResults());
-        }
+        // Both are on the results and at the end of the review
+        document.querySelectorAll('.quiz-retry').forEach(btn => {
+            btn.addEventListener('click', () => this.retryQuiz());
+        });
+        document.querySelectorAll('.quiz-back').forEach(btn => {
+            btn.addEventListener('click', () => this.exitQuizResults());
+        });
 
         // Stats toggle
         if (this.statsToggleBtn) {
@@ -996,23 +988,6 @@ class SparkDeckApp {
         }
     }
 
-    // FlashFury mode: the quiz goes on by itself after every answer
-    toggleFlashFury() {
-        this.settings.flashFury = !this.settings.flashFury;
-        this.saveSettings();
-        this.updateFlashFuryButton();
-        this.announce(this.settings.flashFury ? 'FlashFury mode enabled' : 'FlashFury mode disabled');
-    }
-
-    updateFlashFuryButton() {
-        if (!this.flashFuryBtn) return;
-        const isOn = this.settings.flashFury;
-        this.flashFuryBtn.textContent = isOn ? 'On' : 'Off';
-        this.flashFuryBtn.setAttribute('aria-label', isOn
-            ? 'FlashFury mode enabled. Click to disable.'
-            : 'FlashFury mode disabled. Click to enable.');
-    }
-
     // Vision settings methods
     toggleDarkMode() {
         this.settings.darkMode = !this.settings.darkMode;
@@ -1190,7 +1165,6 @@ class SparkDeckApp {
         this.applyAllVisionSettings();
         this.applyStatsTabVisibility();
         this.updateStatsToggleButton();
-        this.updateFlashFuryButton();
     }
 
     // Send all current data to the database.
@@ -3072,12 +3046,8 @@ class SparkDeckApp {
     openQuizModeModal() {
         return new Promise((resolve) => {
             this.modalTitle.textContent = 'Choose Quiz Mode';
-            const flashFuryNote = 'FlashFury mode is on, so the quiz moves on after every answer.';
-            this.modalDesc.textContent = 'Select how you want to be quizzed.'
-                + (this.settings.flashFury ? ` ${flashFuryNote}` : '');
-            // The description above is for screen readers only, so show the note as well
+            this.modalDesc.textContent = 'Select how you want to be quizzed.';
             this.modalContent.innerHTML = `
-                ${this.settings.flashFury ? `<p class="quiz-mode-note" aria-hidden="true">${flashFuryNote}</p>` : ''}
                 <div class="quiz-mode-options" role="radiogroup" aria-label="Quiz mode options">
                     <label class="quiz-mode-option">
                         <input type="radio" name="quiz-mode" value="mc" checked>
@@ -3101,6 +3071,13 @@ class SparkDeckApp {
                         </span>
                     </label>
                 </div>
+                <label class="quiz-mode-option quiz-flashfury-option">
+                    <input type="checkbox" id="quiz-flashfury" ${this.settings.flashFury ? 'checked' : ''}>
+                    <span class="quiz-mode-label">
+                        <strong>FlashFury Mode</strong>
+                        <span>Goes to the next question as soon as you answer, right or wrong</span>
+                    </span>
+                </label>
             `;
             this.modalConfirmBtn.textContent = 'Start Quiz';
             this.modalCancelBtn.textContent = 'Cancel';
@@ -3113,6 +3090,11 @@ class SparkDeckApp {
                 initialFocus: firstRadio,
                 onConfirm: () => {
                     const selected = this.modalContent.querySelector('input[name="quiz-mode"]:checked');
+                    const flashFury = this.modalContent.querySelector('#quiz-flashfury').checked;
+                    if (flashFury !== this.settings.flashFury) {
+                        this.settings.flashFury = flashFury;
+                        this.saveSettings();
+                    }
                     cleanup();
                     resolve(selected ? selected.value : null);
                 },

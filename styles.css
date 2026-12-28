@@ -1141,7 +1141,7 @@ body.mode-open {
     outline-offset: 2px;
 }
 
-.quiz-mode-option input[type="radio"] {
+.quiz-mode-option input {
     width: auto;
     margin-right: 12px;
     margin-top: 3px;
@@ -2797,8 +2797,8 @@ body.high-contrast .quiz-option.disabled.incorrect {
     text-align: center;
     font-weight: 600;
 }
-.quiz-mode-note {
-    margin: 0 0 16px;
+.quiz-flashfury-option {
+    margin-top: 24px;
 }
 /* Review of the finished quiz */
 .quiz-review-close {
