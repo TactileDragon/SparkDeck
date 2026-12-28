@@ -177,7 +177,7 @@ Backend (Netlify Functions + Neon PostgreSQL)
 3. `auth.js` calls `api-data` (GET) to load cloud data
 4. Smart merge: cloud data takes precedence; if cloud is empty, local data uploads
 5. User studies/creates decks — changes save to localStorage immediately
-6. `syncToCloud()` debounces (2-second wait) then PUTs all data to `api-data`
+6. `syncToCloud()` debounces (2-second wait) then PUTs all data to `api-data`. A failed save is reported once and retried; until it succeeds, the next load merges instead of replacing (`onCloudSaveResult`)
 7. On page reload, repeat from step 2
 
 ### Class-Based Architecture
