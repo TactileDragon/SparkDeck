@@ -339,7 +339,7 @@ button:hover {
 
 /* Accessible generic modal */
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 1000; }
-.modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(600px, 90vw); background: #fff; border: 2px solid #2471a3; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); z-index: 1001; padding: 20px; }
+.modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(600px, 90vw); max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); overflow-y: auto; background: #fff; border: 2px solid #2471a3; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); z-index: 1001; padding: 20px; }
 .modal-header h2 { margin-bottom: 10px; }
 .modal-body { margin-bottom: 15px; }
 .modal-footer { display: flex; justify-content: flex-end; gap: 10px; }
