@@ -817,10 +817,6 @@ body.mode-open {
     background: #f8d7da;
 }
 
-.quiz-option.disabled {
-    pointer-events: none;
-}
-
 .quiz-option-letter {
     display: inline-flex;
     align-items: center;
@@ -2741,4 +2737,101 @@ body.high-contrast .segmented input:focus-visible + span {
 }
 body.high-contrast .segmented input:checked:focus-visible + span {
     outline-color: #000000;
+}
+
+/* ========================================
+   Quiz: after an answer, and the review
+   ======================================== */
+
+/* The other options step back once the question is answered. Text and
+   background are set together, so they stay readable in every theme. */
+.quiz-option.disabled {
+    cursor: not-allowed;
+}
+.quiz-option.disabled:not(.correct):not(.incorrect),
+.quiz-written input[readonly],
+.quiz-written button[aria-disabled="true"] {
+    background: #e9ecef;
+    color: #5a6570;
+    border: 2px dashed #6c757d;
+}
+.quiz-option.disabled:not(.correct):not(.incorrect) .quiz-option-letter {
+    background: #5a6570;
+    color: #ffffff;
+}
+.quiz-option-mark {
+    display: block;
+    font-weight: 700;
+}
+body.dark-mode .quiz-option.disabled:not(.correct):not(.incorrect),
+body.dark-mode .quiz-written input[readonly],
+body.dark-mode .quiz-written button[aria-disabled="true"] {
+    background: var(--bg-secondary);
+    color: #b4bcc8;
+    border: 2px dashed #8b93a7;
+}
+body.dark-mode .quiz-option.disabled:not(.correct):not(.incorrect) .quiz-option-letter {
+    background: #b4bcc8;
+    color: #1a1a2e;
+}
+body.high-contrast .quiz-option.disabled:not(.correct):not(.incorrect),
+body.high-contrast .quiz-written input[readonly],
+body.high-contrast .quiz-written button[aria-disabled="true"] {
+    background: #000000;
+    color: #cccccc;
+    border: 2px dashed #cccccc;
+}
+body.high-contrast .quiz-option.disabled:not(.correct):not(.incorrect) .quiz-option-letter {
+    background: #cccccc;
+    color: #000000;
+}
+body.dark-mode .quiz-option.disabled.correct,
+body.dark-mode .quiz-option.disabled.incorrect,
+body.high-contrast .quiz-option.disabled.correct,
+body.high-contrast .quiz-option.disabled.incorrect {
+    color: #ffffff;
+}
+
+/* Review of the finished quiz */
+.quiz-review-close {
+    align-self: center;
+}
+.quiz-review-item {
+    margin-bottom: 16px;
+    padding: 16px 20px;
+    background: #ffffff;
+    color: #2c3e50;
+    border: 2px solid #1e7b34;
+    border-left-width: 10px;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+.quiz-review-item.incorrect {
+    border-color: #c0392b;
+}
+.quiz-review-item h3 {
+    margin: 0 0 8px;
+    font-size: 1.1em;
+}
+.quiz-review-item p {
+    margin: 0 0 4px;
+}
+.quiz-review-summary {
+    margin-bottom: 20px;
+}
+body.dark-mode .quiz-review-item {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    border-color: var(--success-color);
+}
+body.dark-mode .quiz-review-item.incorrect {
+    border-color: var(--danger-color);
+}
+body.high-contrast .quiz-review-item {
+    background: #000000;
+    color: #ffffff;
+    border-color: #00ff00;
+}
+body.high-contrast .quiz-review-item.incorrect {
+    border-color: #ff8080;
 }
