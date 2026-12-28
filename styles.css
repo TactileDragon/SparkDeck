@@ -237,6 +237,7 @@ button:hover {
     justify-content: center;
     text-align: center;
     position: relative;
+    cursor: pointer;
 }
 
 .flashcard-content {

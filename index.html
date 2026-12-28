@@ -245,6 +245,7 @@
             justify-content: center;
             text-align: center;
             position: relative;
+            cursor: pointer;
         }
 
         .flashcard-content {
@@ -3024,13 +3025,13 @@ Mitochondria are the powerhouses of the cell."></textarea>
                 <h2 id="study-overlay-title">Study Mode</h2>
                 <button id="end-study-btn" type="button" class="mode-close-btn">Exit Study</button>
             </header>
-            <div class="progress" id="study-progress" aria-live="polite"></div>
+            <div class="progress" id="study-progress"></div>
             <div class="progress-bar">
                 <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
             </div>
 
-            <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flashcard - press Space or Enter to flip">
-                <div class="flashcard-content" id="card-content"></div>
+            <div class="flashcard" id="flashcard">
+                <p class="flashcard-content" id="card-content" tabindex="-1"></p>
             </div>
             <div id="card-media-area" class="card-media hidden"></div>
 
@@ -3162,7 +3163,7 @@ Mitochondria are the powerhouses of the cell."></textarea>
                 <ul>
                     <li>Study fills the whole window, and the rest of the app is out of the way until you select <strong>Exit Study</strong> or press Escape. You then return to the button you started from.</li>
                     <li>Cards are shuffled unless you turned shuffle off for that deck.</li>
-                    <li>Use Flip to switch between the front and back, and Previous or Next to move between cards.</li>
+                    <li>Use Flip Card to switch between the front and back, and Previous or Next to move between cards. You can also click or double-tap the card itself to flip it.</li>
                     <li>Your place in the deck is shown and announced as you go.</li>
                 </ul>
 
@@ -3208,7 +3209,7 @@ Mitochondria are the powerhouses of the cell."></textarea>
                 <h3>While studying</h3>
                 <ul>
                     <li><strong>Left and Right arrows:</strong> previous and next card</li>
-                    <li><strong>Space or Enter:</strong> flip the current card</li>
+                    <li><strong>Space or Enter:</strong> flip the card, unless you are on a button or link</li>
                 </ul>
                 <h3>During a quiz</h3>
                 <ul>
