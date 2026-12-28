@@ -851,7 +851,8 @@ class SparkDeckApp {
         return selected === 'Other' ? 'Other' : selected;
     }
 
-    switchTab(tabName) {
+    // Pass announce = false when focus moves right after, with its own words to say
+    switchTab(tabName, announce = true) {
         // Update nav tabs
         this.navTabs.forEach(tab => {
             tab.classList.remove('active');
@@ -869,7 +870,7 @@ class SparkDeckApp {
             this.renderStats();
         }
 
-        this.announce(`Switched to ${tabName} tab`);
+        if (announce) this.announce(`Switched to ${tabName} tab`);
     }
 
     loadDecks() {
@@ -1171,20 +1172,46 @@ class SparkDeckApp {
     // Uses debouncing to avoid flooding the API with rapid saves.
     syncToCloud() {
         // _getAuthToken is set by auth.js after login
-        if (!this._getAuthToken) return;
+        if (!this._getAuthToken) {
+            if (this.onCloudSaveResult) this.onCloudSaveResult(false);
+            return;
+        }
 
         // Debounce: wait 2 seconds after the last save before syncing
         if (this._syncTimeout) {
             clearTimeout(this._syncTimeout);
         }
 
-        this._syncTimeout = setTimeout(() => {
-            this._doCloudSync();
-        }, 2000);
+        this._syncTimeout = setTimeout(() => this.flushCloudSync(), 2000);
+    }
+
+    // Say so once when a change doesn't reach the cloud, keep trying while the
+    // page is open, and say when it worked.
+    reportCloudSave(saved) {
+        clearTimeout(this._cloudRetryTimer);
+        if (saved) {
+            if (this._cloudSaveFailed) this.notify('Your changes are saved to the cloud now.');
+            this._cloudSaveFailed = false;
+            return;
+        }
+        if (!this._getAuthToken) return; // Signed out, or this account is device-only
+        if (!this._cloudSaveFailed) {
+            this.notify('We could not reach the cloud just now. Your changes are saved on this device, and we will keep trying.');
+        }
+        this._cloudSaveFailed = true;
+        this._cloudRetryTimer = setTimeout(() => this.syncToCloud(), 30000);
     }
 
     // Returns true when the cloud save succeeded, false otherwise.
     async _doCloudSync() {
+        // auth.js keeps track of an account whose changes haven't reached the cloud
+        const onResult = this.onCloudSaveResult;
+        const saved = await this._sendToCloud();
+        if (onResult && this._getAuthToken) onResult(saved);
+        return saved;
+    }
+
+    async _sendToCloud() {
         const getToken = this._getAuthToken;
         if (!getToken) return false;
         try {
@@ -1229,19 +1256,21 @@ class SparkDeckApp {
         }
     }
 
-    // Send any change still waiting in the 2-second debounce right away.
-    // Used before signing out so the last edit isn't left behind.
+    // Send any change still waiting in the 2-second debounce right away. Used after
+    // saving a deck, and before signing out so the last edit isn't left behind.
     async flushCloudSync() {
         if (!this._syncTimeout) return;
         clearTimeout(this._syncTimeout);
         this._syncTimeout = null;
-        await this._doCloudSync();
+        this.reportCloudSave(await this._doCloudSync());
     }
 
     // Drop any pending cloud save without sending it (e.g. after sign-out).
     cancelPendingCloudSync() {
         if (this._syncTimeout) clearTimeout(this._syncTimeout);
         this._syncTimeout = null;
+        clearTimeout(this._cloudRetryTimer);
+        this._cloudSaveFailed = false;
     }
 
     // Re-read everything from localStorage. Used when a different person
@@ -2666,38 +2695,55 @@ class SparkDeckApp {
             return;
         }
 
-        if (this.editingDeckIndex !== null) {
-            // Update existing deck
-            const existingDeck = this.decks[this.editingDeckIndex];
-            existingDeck.name = name;
-            existingDeck.category = category;
-            existingDeck.folderId = folderId;
-            existingDeck.shuffle = shuffle;
-            existingDeck.cards = this.tempCards;
-            // Keep original created date
+        const isEditing = this.editingDeckIndex !== null;
+        const deckIndex = isEditing ? this.editingDeckIndex : this.decks.length;
+        const original = this.decks[deckIndex];
+        // An edited deck keeps its original created date
+        const deck = { ...(original || { created: new Date().toISOString() }), name, category, folderId, shuffle, cards: this.tempCards };
 
-            if (this.saveDecks()) {
-                this.notify(`Deck "${name}" updated successfully with ${this.countCards(this.tempCards.length)}.`);
-                this.renderDecks();
-                this.resetCreateForm();
-                this.switchTab('decks');
-            } else {
-                this.notify('Error saving deck. Please try again.');
-            }
-        } else {
-            // Create new deck
-            const deck = { name, category, folderId, shuffle, cards: this.tempCards, created: new Date().toISOString() };
-
-            this.decks.push(deck);
-            if (this.saveDecks()) {
-                this.notify(`Deck "${name}" saved successfully with ${this.countCards(this.tempCards.length)}.`);
-                this.renderDecks();
-                this.resetCreateForm();
-                this.switchTab('decks');
-            } else {
-                this.notify('Error saving deck. Please try again.');
-            }
+        this.decks[deckIndex] = deck;
+        if (!this.saveDecks()) {
+            // Put things back, so that trying again can't add the deck twice
+            if (isEditing) this.decks[deckIndex] = original;
+            else this.decks.pop();
+            this.notify(`Deck "${name}" was not saved. This device may be out of storage space. Your cards are still here, so you can try again.`);
+            return;
         }
+
+        this.renderDecks();
+        this.resetCreateForm();
+        this.switchTab('decks', false);
+        this.focusSavedDeck(deckIndex, `Deck "${name}" ${isEditing ? 'updated' : 'saved'} with ${this.countCards(deck.cards.length)}.`);
+        this.flushCloudSync(); // A new deck shouldn't wait for the next change
+    }
+
+    // Move focus to a deck that was just saved, with the news as the name of the
+    // heading it lands on. An announcement would be cut off by the focus change.
+    focusSavedDeck(deckIndex, message) {
+        this.showNotice(message);
+        // A deck saved in a folder, or hidden by a search, isn't in the list
+        const title = document.getElementById(`deck-title-${deckIndex}`);
+        const heading = title || document.querySelector('#decks-tab h2');
+        const folder = this.folders.find(f => f.id === this.decks[deckIndex].folderId);
+        const place = !title && folder ? ` It is in the folder "${folder.name}".` : '';
+        const card = title && title.closest('.deck-card');
+
+        heading.setAttribute('aria-label', title ? message : `${message}${place} ${heading.textContent}`);
+        heading.tabIndex = -1;
+        // The card is named by the same heading, and would say the message again
+        if (card) {
+            card.removeAttribute('aria-labelledby');
+            card.setAttribute('aria-label', title.textContent);
+        }
+        heading.focus();
+        heading.addEventListener('blur', () => {
+            heading.removeAttribute('aria-label');
+            heading.removeAttribute('tabindex');
+            if (card) {
+                card.removeAttribute('aria-label');
+                card.setAttribute('aria-labelledby', title.id);
+            }
+        }, { once: true });
     }
 
     async cancelDeck() {
