@@ -2534,8 +2534,6 @@ body.high-contrast .clear-filters-btn:focus,
 body.high-contrast .deck-menu-btn:hover,
 body.high-contrast .deck-menu-btn:focus,
 body.high-contrast .stats-period-btn:focus,
-body.high-contrast .nav-tab:hover,
-body.high-contrast .nav-tab:focus,
 body.high-contrast .verify-banner .secondary-btn:hover,
 body.high-contrast .verify-banner .secondary-btn:focus {
     background: #ffff00;
@@ -2543,6 +2541,14 @@ body.high-contrast .verify-banner .secondary-btn:focus {
     border-color: #ffff00;
 }
 body.high-contrast .verify-banner .secondary-btn {
+    background: #000000;
+    color: #ffff00;
+    border-color: #ffff00;
+}
+
+/* A solid yellow tab is the current one, so the others only turn yellow at the edge */
+body.high-contrast .nav-tab:not([aria-selected="true"]):hover,
+body.high-contrast .nav-tab:not([aria-selected="true"]):focus {
     background: #000000;
     color: #ffff00;
     border-color: #ffff00;
