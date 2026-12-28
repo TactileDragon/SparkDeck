@@ -361,6 +361,13 @@
         // No cloud saves until this function decides it's safe.
         app._getAuthToken = null;
 
+        // Changes that never reached the cloud must be merged the next time, or
+        // the cloud copy would replace them.
+        app.onCloudSaveResult = function (saved) {
+            if (saved) clearDeviceOnly(uid);
+            else markDeviceOnly(uid);
+        };
+
         try {
             // They may have clicked the link in another tab or on another device.
             if (!firebaseUser.emailVerified) {
@@ -393,6 +400,8 @@
             }
             var cloudData = await dataResponse.json();
             if (!isStillSignedInAs(uid)) return 'cancelled';
+            // Something may have been saved while the cloud data was loading
+            mergeNeeded = mergeNeeded || isDeviceOnlyPending(uid);
 
             var hasCloudData =
                 (Array.isArray(cloudData.decks) && cloudData.decks.length > 0) ||
