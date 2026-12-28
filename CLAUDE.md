@@ -417,6 +417,7 @@ Sophisticated exam-like quiz system with three modes:
   - `correct.mp3` - Correct quiz answer
   - `wrong.mp3` - Wrong quiz answer
 - Mute toggle persisted to localStorage
+- Plays through one long-lived Web Audio context, never `<audio>` elements: on iPhone, an `<audio>` element takes the "playback" audio session, which doesn't mix with VoiceOver speech, while Web Audio uses "ambient", which does. Side effect: these sounds follow the iPhone's silent switch. Don't set `navigator.audioSession.type`: the page's default is already the one that mixes, and changing it could affect card videos
 
 ### 11. Import/Export (app.js:3264-3567)
 - **Single Deck Export**: deck ⋮ menu offers JSON backup, CSV spreadsheet, or plain text
