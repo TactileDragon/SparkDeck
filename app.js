@@ -101,6 +101,10 @@ class SparkDeckApp {
         this.currentQuizQuestion = null; // Smart question data for current card
         this.currentQuestionType = null; // 'mc' or 'written' for current question
 
+        // Full-screen study/quiz state
+        this.activeMode = null;      // The mode overlay that is open, or null
+        this.modeReturn = null;      // Where focus goes when it closes
+
         // Editing state
         this.editingDeckIndex = null;  // Index of deck being edited (null = creating new)
         this.editingCardIndex = null;  // Index of card being edited (null = adding new)
@@ -181,6 +185,7 @@ class SparkDeckApp {
 
         // Study overlay elements
         this.studyOverlay = document.getElementById('study-overlay');
+        this.studyTitle = document.getElementById('study-overlay-title');
         this.studyProgress = document.getElementById('study-progress');
         this.progressFill = document.getElementById('progress-fill');
         this.flashcard = document.getElementById('flashcard');
@@ -193,6 +198,7 @@ class SparkDeckApp {
 
         // Quiz overlay elements
         this.quizOverlay = document.getElementById('quiz-overlay');
+        this.quizTitle = document.getElementById('quiz-overlay-title');
         this.quizProgress = document.getElementById('quiz-progress');
         this.quizProgressFill = document.getElementById('quiz-progress-fill');
         this.quizQuestion = document.getElementById('quiz-question');
@@ -208,6 +214,7 @@ class SparkDeckApp {
 
         // Quiz results elements
         this.quizResultsOverlay = document.getElementById('quiz-results-overlay');
+        this.quizResultsTitle = document.getElementById('quiz-results-title');
         this.quizScoreEl = document.getElementById('quiz-score');
         this.quizScoreBreakdown = document.getElementById('quiz-score-breakdown');
         this.quizRetryBtn = document.getElementById('quiz-retry-btn');
@@ -303,12 +310,9 @@ class SparkDeckApp {
 
         // Study mode
         this.flipBtn.addEventListener('click', () => this.flipCard());
-        this.flashcard.addEventListener('click', () => this.flipCard());
-        this.flashcard.addEventListener('keydown', (e) => {
-            if (e.key === ' ' || e.key === 'Enter') {
-                e.preventDefault();
-                this.flipCard();
-            }
+        this.flashcard.addEventListener('click', () => {
+            // Dragging across the card selects its text; that isn't a click to flip
+            if (window.getSelection().isCollapsed) this.flipCard();
         });
         this.prevBtn.addEventListener('click', () => this.previousCard());
         this.nextBtn.addEventListener('click', () => this.nextCard());
@@ -330,16 +334,31 @@ class SparkDeckApp {
                 return;
             }
 
+            // Keep Tab inside the full-screen study or quiz view
+            if (e.key === 'Tab' && this.activeMode && !this.isHelpOpen()) {
+                this.trapFocus(e, this.activeMode);
+                return;
+            }
+
             // Study mode shortcuts
             if (this.currentDeck && !this.quizMode) {
                 switch(e.key) {
                     case 'ArrowLeft':
+                        if (this.isHelpOpen()) break;
                         e.preventDefault();
                         this.previousCard();
                         break;
                     case 'ArrowRight':
+                        if (this.isHelpOpen()) break;
                         e.preventDefault();
                         this.nextCard();
+                        break;
+                    case ' ':
+                    case 'Enter':
+                        // Buttons and links keep their own Space and Enter
+                        if (this.isHelpOpen() || e.target.closest('button, a')) break;
+                        e.preventDefault();
+                        this.flipCard();
                         break;
                     case 'Escape':
                         e.preventDefault();
@@ -379,6 +398,7 @@ class SparkDeckApp {
                         // Go to Home (root folder view)
                         if (this.currentFolderId) {
                             e.preventDefault();
+                            if (this.currentDeck) this.endStudy();
                             this.navigateToHome();
                         }
                         break;
@@ -545,11 +565,33 @@ class SparkDeckApp {
         return div.innerHTML;
     }
 
+    // Speak a message through a live region. While study or quiz is open, use
+    // the region inside it, because screen readers can ignore regions outside
+    // an open modal dialog.
     announce(message) {
-        this.announcements.textContent = message;
-        setTimeout(() => {
-            this.announcements.textContent = '';
-        }, 1000);
+        const region = this.activeMode
+            ? this.activeMode.querySelector('.mode-announcements')
+            : this.announcements;
+
+        // A newer message replaces the older one and restarts the clean-up timer
+        clearTimeout(this._announceTimer);
+        if (this._announceRegion && this._announceRegion !== region) {
+            this._announceRegion.textContent = '';
+        }
+        this._announceRegion = region;
+
+        const speak = () => {
+            region.textContent = message;
+            this._announceTimer = setTimeout(() => { region.textContent = ''; }, 1000);
+        };
+
+        // A region that has only just appeared is not being listened to yet
+        const wait = this.activeMode ? this._modeReadyAt - Date.now() : 0;
+        if (wait > 0) {
+            this._announceTimer = setTimeout(speak, wait);
+        } else {
+            speak();
+        }
     }
 
     toggleMute() {
@@ -1995,8 +2037,9 @@ class SparkDeckApp {
         menuItems.forEach(item => {
             item.addEventListener('click', (e) => {
                 const action = e.target.dataset.action;
-                // Close menu first before any action
-                this.closeDeckMenu(menuBtn, menu, false);
+                // Close menu first before any action. Study and Quiz start from the
+                // actions button, so focus can come back to it afterwards.
+                this.closeDeckMenu(menuBtn, menu, action === 'study' || action === 'quiz');
                 // For export, blur after menu closes so save dialog can focus
                 if (action && action.startsWith('export')) {
                     document.activeElement?.blur();
@@ -2630,6 +2673,57 @@ class SparkDeckApp {
         return shuffled;
     }
 
+    // ===== Full-screen Study/Quiz View =====
+
+    // Show one of the mode overlays over the whole window. The rest of the app
+    // becomes inert, so neither Tab nor a screen reader can reach it. Moving
+    // from the quiz to its results and back again swaps overlays without leaving.
+    openMode(overlay, deckIndex) {
+        if (this.activeMode) {
+            this.activeMode.classList.add('hidden');
+        } else {
+            this.modeReturn = {
+                element: document.activeElement,
+                deckIndex,
+                deckName: this.decks[deckIndex].name,
+            };
+            this.appContainer.inert = true;
+            document.body.classList.add('mode-open');
+        }
+        this.activeMode = overlay;
+        this._modeReadyAt = Date.now() + 150;
+        overlay.classList.remove('hidden');
+        overlay.scrollTop = 0;
+    }
+
+    // Leave the full-screen view and put focus back on the deck it came from.
+    closeMode() {
+        if (!this.activeMode) return;
+        this.activeMode.classList.add('hidden');
+        this.activeMode = null;
+        this.appContainer.inert = false;
+        document.body.classList.remove('mode-open');
+        this._restoreModeFocus();
+    }
+
+    _restoreModeFocus() {
+        const { element, deckIndex, deckName } = this.modeReturn;
+        this.modeReturn = null;
+
+        // The deck list may have been redrawn or reordered while the view was open
+        const index = this.decks[deckIndex] && this.decks[deckIndex].name === deckName
+            ? deckIndex
+            : this.decks.findIndex(deck => deck.name === deckName);
+
+        // In order: the button that was used, the deck's Study button, the current tab
+        const target = [
+            element !== document.body ? element : null,
+            this.decksList.querySelector(`.deck-study-btn[data-deck-index="${index}"]`),
+            document.querySelector('.nav-tab.active'),
+        ].find(el => el && el.isConnected && el.offsetParent !== null && !el.disabled);
+        if (target) target.focus();
+    }
+
     startStudy(deckIndex) {
         const deck = this.decks[deckIndex];
         if (!deck || !deck.cards || deck.cards.length === 0) {
@@ -2654,14 +2748,13 @@ class SparkDeckApp {
         this.recordStudySession(this.currentDeck.name, this.currentDeck.cards.length);
         this.renderStats();
 
-        // Show study overlay
-        this.studyOverlay.classList.remove('hidden');
-        document.body.style.overflow = 'hidden';
+        this.studyTitle.textContent = `Study: ${deck.name}`;
+        this.openMode(this.studyOverlay, deckIndex);
 
         this.displayCurrentCard();
         const orderText = shouldShuffle ? 'shuffled' : 'in order';
         this.announce(`Started studying "${deck.name}" with ${deck.cards.length} cards ${orderText}.`);
-        this.flashcard.focus();
+        this.cardContent.focus();
     }
 
     displayCurrentCard() {
@@ -2670,21 +2763,21 @@ class SparkDeckApp {
         const card = this.currentDeck.cards[this.currentCardIndex];
         const progress = Math.round(((this.currentCardIndex + 1) / this.currentDeck.cards.length) * 100);
 
-        this.studyProgress.textContent = `Card ${this.currentCardIndex + 1} of ${this.currentDeck.cards.length}`;
         this.progressFill.style.width = `${progress}%`;
 
         const content = this.showingFront ? card.front : card.back;
         const side = this.showingFront ? 'front' : 'back';
 
+        // The card is ordinary text, so it can be read by word, by character,
+        // and on a Braille display. announce() speaks each change.
+        this.studyProgress.textContent = `Card ${this.currentCardIndex + 1} of ${this.currentDeck.cards.length}, ${side}`;
         this.cardContent.textContent = content;
-        const hasMedia = !this.showingFront && this.getSafeMediaUrl(card.mediaUrl);
-        this.flashcard.setAttribute('aria-label',
-            `Card ${this.currentCardIndex + 1} of ${this.currentDeck.cards.length}, showing ${side}. ${content}.${hasMedia ? ' This card has a video link below.' : ''} Press Space or Enter to flip.`
-        );
         this.renderCardMedia(card);
 
-        this.prevBtn.disabled = this.currentCardIndex === 0;
-        this.nextBtn.disabled = this.currentCardIndex === this.currentDeck.cards.length - 1;
+        // aria-disabled, not disabled: disabling the button that has focus drops
+        // focus to the top of the page
+        this.prevBtn.setAttribute('aria-disabled', String(this.currentCardIndex === 0));
+        this.nextBtn.setAttribute('aria-disabled', String(this.currentCardIndex === this.currentDeck.cards.length - 1));
     }
 
     // Only allow http(s) links; anything else is ignored.
@@ -2784,11 +2877,16 @@ class SparkDeckApp {
         this.showingFront = !this.showingFront;
         this.displayCurrentCard();
 
-        const side = this.showingFront ? 'front' : 'back';
+        const side = this.showingFront ? 'Front' : 'Back';
         const currentCard = this.currentDeck.cards[this.currentCardIndex];
         const content = currentCard[this.showingFront ? 'front' : 'back'];
-        const mediaNote = !this.showingFront && this.getSafeMediaUrl(currentCard.mediaUrl) ? ' This card has a video link below.' : '';
-        this.announce(`Flipped to ${side}: ${content}.${mediaNote}`);
+        const mediaNote = !this.showingFront && this.getSafeMediaUrl(currentCard.mediaUrl) ? ' (This card has a link below.)' : '';
+        this.announce(`${side}: ${content}${mediaNote}`);
+    }
+
+    announceCard() {
+        const { cards } = this.currentDeck;
+        this.announce(`Card ${this.currentCardIndex + 1} of ${cards.length}: ${cards[this.currentCardIndex].front}`);
     }
 
     previousCard() {
@@ -2796,7 +2894,9 @@ class SparkDeckApp {
             this.currentCardIndex--;
             this.showingFront = true;
             this.displayCurrentCard();
-            this.announce(`Previous card: ${this.currentDeck.cards[this.currentCardIndex].front}`);
+            this.announceCard();
+        } else {
+            this.announce('This is the first card.');
         }
     }
 
@@ -2805,7 +2905,7 @@ class SparkDeckApp {
             this.currentCardIndex++;
             this.showingFront = true;
             this.displayCurrentCard();
-            this.announce(`Next card: ${this.currentDeck.cards[this.currentCardIndex].front}`);
+            this.announceCard();
         } else {
             this.announce('You have reached the end of the flashcards. Great job!');
         }
@@ -2819,10 +2919,7 @@ class SparkDeckApp {
             this.cardMediaArea.classList.add('hidden');
         }
 
-        // Hide study overlay
-        this.studyOverlay.classList.add('hidden');
-        document.body.style.overflow = '';
-
+        this.closeMode();
         this.announce('Study session ended.');
     }
 
@@ -2912,11 +3009,12 @@ class SparkDeckApp {
         this.currentQuizQuestion = null;
         this.currentQuestionType = null;
 
-        // Show quiz overlay
-        this.quizOverlay.classList.remove('hidden');
-        document.body.style.overflow = 'hidden';
+        this.quizTitle.textContent = `Quiz: ${deck.name}`;
+        this.openMode(this.quizOverlay, deckIndex);
 
-        this.displayQuizQuestion();
+        // Start on the question itself; later questions go straight to the answer
+        this.displayQuizQuestion({ focusAnswer: false });
+        this.quizQuestion.focus();
         this.announce(`Started ${mode === 'mc' ? 'multiple choice' : mode === 'written' ? 'written' : 'mixed'} quiz on "${deck.name}" with ${deck.cards.length} questions.`);
     }
 
@@ -3055,7 +3153,7 @@ class SparkDeckApp {
         return useAn ? 'an' : 'a';
     }
 
-    displayQuizQuestion() {
+    displayQuizQuestion({ focusAnswer = true } = {}) {
         const card = this.quizCards[this.quizCurrentIndex];
         const total = this.quizCards.length;
         const current = this.quizCurrentIndex + 1;
@@ -3085,13 +3183,13 @@ class SparkDeckApp {
         this.announce(`Question ${current} of ${total}: ${this.currentQuizQuestion.question}`);
 
         if (questionType === 'mc') {
-            this.showMultipleChoice(card);
+            this.showMultipleChoice(card, focusAnswer);
         } else {
-            this.showWrittenInput();
+            this.showWrittenInput(focusAnswer);
         }
     }
 
-    showMultipleChoice(correctCard) {
+    showMultipleChoice(correctCard, focusAnswer) {
         this.quizMcOptions.classList.remove('hidden');
         this.quizWrittenInput.classList.add('hidden');
 
@@ -3134,7 +3232,7 @@ class SparkDeckApp {
         });
 
         // Delay focus so screen reader announces question first
-        if (optionBtns.length > 0) {
+        if (focusAnswer && optionBtns.length > 0) {
             setTimeout(() => optionBtns[0].focus(), 100);
         }
     }
@@ -3248,7 +3346,7 @@ class SparkDeckApp {
         this.showQuizFeedback(isCorrect, correctAnswer);
     }
 
-    showWrittenInput() {
+    showWrittenInput(focusAnswer) {
         this.quizMcOptions.classList.add('hidden');
         this.quizWrittenInput.classList.remove('hidden');
         this.quizAnswerInput.value = '';
@@ -3257,7 +3355,7 @@ class SparkDeckApp {
         this.quizAnswerInput.setAttribute('aria-label', 'Type your answer');
 
         // Delay focus so screen reader announces question first
-        setTimeout(() => this.quizAnswerInput.focus(), 100);
+        if (focusAnswer) setTimeout(() => this.quizAnswerInput.focus(), 100);
     }
 
     submitWrittenAnswer() {
@@ -3337,11 +3435,8 @@ class SparkDeckApp {
     }
 
     showQuizResults() {
-        // Hide quiz overlay
-        this.quizOverlay.classList.add('hidden');
-
-        // Show results overlay
-        this.quizResultsOverlay.classList.remove('hidden');
+        this.quizResultsTitle.textContent = `Quiz complete: ${this.modeReturn.deckName}`;
+        this.openMode(this.quizResultsOverlay, this.originalDeckIndex);
 
         const total = this.quizCards.length;
         const correct = this.quizScore;
@@ -3366,9 +3461,6 @@ class SparkDeckApp {
     }
 
     retryQuiz() {
-        // Hide results
-        this.quizResultsOverlay.classList.add('hidden');
-
         // Restart with same deck and mode
         this.startQuiz(this.originalDeckIndex, this.quizMode);
     }
@@ -3382,19 +3474,14 @@ class SparkDeckApp {
         this.quizCurrentIndex = 0;
         this.quizScore = 0;
 
-        // Hide overlays
-        this.quizOverlay.classList.add('hidden');
-        this.quizResultsOverlay.classList.add('hidden');
-        document.body.style.overflow = '';
-
+        this.closeMode();
         this.announce('Quiz ended.');
     }
 
     exitQuizResults() {
         this.quizMode = null;
         this.quizCards = [];
-        this.quizResultsOverlay.classList.add('hidden');
-        document.body.style.overflow = '';
+        this.closeMode();
     }
 
     // ===== Modal Helpers =====
@@ -3406,13 +3493,13 @@ class SparkDeckApp {
         return this.helpModal && this.helpModal.open === true;
     }
 
-    getFocusableElementsInModal() {
-        if (!this.helpModal) return [];
+    getFocusableElementsInModal(container = this.helpModal) {
+        if (!container) return [];
         const selectors = [
             'a[href]', 'area[href]', 'button:not([disabled])', 'input:not([disabled])',
             'select:not([disabled])', 'textarea:not([disabled])', '[tabindex]:not([tabindex="-1"])'
         ];
-        return Array.from(this.helpModal.querySelectorAll(selectors.join(',')))
+        return Array.from(container.querySelectorAll(selectors.join(',')))
             .filter(el => el.offsetParent !== null || el === document.activeElement);
     }
 
@@ -3444,20 +3531,20 @@ class SparkDeckApp {
         this.announce('Help closed.');
     }
 
-    trapFocus(e) {
-        const focusables = this.getFocusableElementsInModal();
+    trapFocus(e, container = this.helpModal) {
+        const focusables = this.getFocusableElementsInModal(container);
         if (!focusables.length) return;
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
         const active = document.activeElement;
 
         if (e.shiftKey) {
-            if (active === first || !this.helpModal.contains(active)) {
+            if (active === first || !container.contains(active)) {
                 e.preventDefault();
                 last.focus();
             }
         } else {
-            if (active === last) {
+            if (active === last || !container.contains(active)) {
                 e.preventDefault();
                 first.focus();
             }
