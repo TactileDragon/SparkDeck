@@ -310,12 +310,9 @@ class SparkDeckApp {
 
         // Study mode
         this.flipBtn.addEventListener('click', () => this.flipCard());
-        this.flashcard.addEventListener('click', () => this.flipCard());
-        this.flashcard.addEventListener('keydown', (e) => {
-            if (e.key === ' ' || e.key === 'Enter') {
-                e.preventDefault();
-                this.flipCard();
-            }
+        this.flashcard.addEventListener('click', () => {
+            // Dragging across the card selects its text; that isn't a click to flip
+            if (window.getSelection().isCollapsed) this.flipCard();
         });
         this.prevBtn.addEventListener('click', () => this.previousCard());
         this.nextBtn.addEventListener('click', () => this.nextCard());
@@ -355,6 +352,13 @@ class SparkDeckApp {
                         if (this.isHelpOpen()) break;
                         e.preventDefault();
                         this.nextCard();
+                        break;
+                    case ' ':
+                    case 'Enter':
+                        // Buttons and links keep their own Space and Enter
+                        if (this.isHelpOpen() || e.target.closest('button, a')) break;
+                        e.preventDefault();
+                        this.flipCard();
                         break;
                     case 'Escape':
                         e.preventDefault();
@@ -2750,7 +2754,7 @@ class SparkDeckApp {
         this.displayCurrentCard();
         const orderText = shouldShuffle ? 'shuffled' : 'in order';
         this.announce(`Started studying "${deck.name}" with ${deck.cards.length} cards ${orderText}.`);
-        this.flashcard.focus();
+        this.cardContent.focus();
     }
 
     displayCurrentCard() {
@@ -2759,17 +2763,15 @@ class SparkDeckApp {
         const card = this.currentDeck.cards[this.currentCardIndex];
         const progress = Math.round(((this.currentCardIndex + 1) / this.currentDeck.cards.length) * 100);
 
-        this.studyProgress.textContent = `Card ${this.currentCardIndex + 1} of ${this.currentDeck.cards.length}`;
         this.progressFill.style.width = `${progress}%`;
 
         const content = this.showingFront ? card.front : card.back;
         const side = this.showingFront ? 'front' : 'back';
 
+        // The card is ordinary text, so it can be read by word, by character,
+        // and on a Braille display. announce() speaks each change.
+        this.studyProgress.textContent = `Card ${this.currentCardIndex + 1} of ${this.currentDeck.cards.length}, ${side}`;
         this.cardContent.textContent = content;
-        const hasMedia = !this.showingFront && this.getSafeMediaUrl(card.mediaUrl);
-        this.flashcard.setAttribute('aria-label',
-            `Card ${this.currentCardIndex + 1} of ${this.currentDeck.cards.length}, showing ${side}. ${content}.${hasMedia ? ' This card has a video link below.' : ''} Press Space or Enter to flip.`
-        );
         this.renderCardMedia(card);
 
         // aria-disabled, not disabled: disabling the button that has focus drops
@@ -2875,11 +2877,16 @@ class SparkDeckApp {
         this.showingFront = !this.showingFront;
         this.displayCurrentCard();
 
-        const side = this.showingFront ? 'front' : 'back';
+        const side = this.showingFront ? 'Front' : 'Back';
         const currentCard = this.currentDeck.cards[this.currentCardIndex];
         const content = currentCard[this.showingFront ? 'front' : 'back'];
-        const mediaNote = !this.showingFront && this.getSafeMediaUrl(currentCard.mediaUrl) ? ' This card has a video link below.' : '';
-        this.announce(`Flipped to ${side}: ${content}.${mediaNote}`);
+        const mediaNote = !this.showingFront && this.getSafeMediaUrl(currentCard.mediaUrl) ? ' (This card has a link below.)' : '';
+        this.announce(`${side}: ${content}${mediaNote}`);
+    }
+
+    announceCard() {
+        const { cards } = this.currentDeck;
+        this.announce(`Card ${this.currentCardIndex + 1} of ${cards.length}: ${cards[this.currentCardIndex].front}`);
     }
 
     previousCard() {
@@ -2887,7 +2894,7 @@ class SparkDeckApp {
             this.currentCardIndex--;
             this.showingFront = true;
             this.displayCurrentCard();
-            this.announce(`Previous card: ${this.currentDeck.cards[this.currentCardIndex].front}`);
+            this.announceCard();
         } else {
             this.announce('This is the first card.');
         }
@@ -2898,7 +2905,7 @@ class SparkDeckApp {
             this.currentCardIndex++;
             this.showingFront = true;
             this.displayCurrentCard();
-            this.announce(`Next card: ${this.currentDeck.cards[this.currentCardIndex].front}`);
+            this.announceCard();
         } else {
             this.announce('You have reached the end of the flashcards. Great job!');
         }

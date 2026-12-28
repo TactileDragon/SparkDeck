@@ -368,6 +368,7 @@ class SparkDeckApp {
 - Keyboard shortcuts: Space/Enter (flip), Left/Right (navigate), Escape (exit)
 - **Full-screen view** (shared with Quiz Mode): `openMode(overlay, deckIndex)` shows a `.mode-overlay` over the whole window, sets `inert` on `.container`, and remembers where focus was; `closeMode()` undoes it and returns focus to that deck's button. Quiz results and Try Again swap overlays inside the same view. This is an overlay, not the browser's Fullscreen API, which iPhone Safari doesn't give web pages reliably
 - Each `.mode-overlay` has its own `.mode-announcements` live region, and `announce()` uses it while the view is open, because screen readers can ignore live regions outside an open modal
+- The card is a plain paragraph (`#card-content`), not a button, so it can be read by word, by character, and on a Braille display. Study starts with focus on it. Clicking the card, Space, and Enter all flip it, and `announce()` is the only thing that speaks a change, so nothing is said twice
 - Previous and Next use `aria-disabled` at the ends of a deck, not `disabled`, so focus is never dropped
 
 ### 5. Quiz Mode (app.js:2481-3049)
