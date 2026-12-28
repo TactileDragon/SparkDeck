@@ -1,7 +1,13 @@
 // Sound Manager for audio playback
+// Uses one Web Audio context, not <audio> elements. On iPhone, an <audio>
+// element claims sound output for itself each time it plays, while Web Audio
+// mixes with other sound, such as VoiceOver speech.
 class SoundManager {
     constructor() {
-        this.sounds = {};
+        this.context = null;    // Created at the first sound
+        this.files = {};        // name -> promise of the file's bytes
+        this.buffers = {};      // name -> promise of the decoded sound
+        this.playing = {};      // name -> { source, gain } still sounding
         this.muted = this.loadMutedState();
         this.soundPaths = {
             flip: 'sounds/flip.mp3',
@@ -32,36 +38,86 @@ class SoundManager {
     }
 
     preloadSounds() {
-        for (const [key, path] of Object.entries(this.soundPaths)) {
-            const audio = new Audio();
-            audio.preload = 'auto';
-            audio.src = path;
-
-            // Handle loading errors gracefully
-            audio.addEventListener('error', () => {
-                console.warn(`Sound file not found: ${path}. Sound will be skipped.`);
-            });
-
-            this.sounds[key] = audio;
+        for (const [name, path] of Object.entries(this.soundPaths)) {
+            this.files[name] = fetch(path)
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    return response.arrayBuffer();
+                })
+                .catch(err => {
+                    console.warn(`Could not load sound "${path}". It will be skipped.`, err.message);
+                    return null;
+                });
         }
+
+        // Let go of the sound output while SparkDeck is in the background
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && this.context && this.context.state === 'running') {
+                this.context.suspend().catch(() => {});
+            }
+        });
     }
 
-    play(soundName) {
+    // The context stays open once started: opening and closing the sound output
+    // for every sound is what a listener can hear as a click or crackle. It uses
+    // the device's own sample rate, so nothing is resampled on the way out.
+    startContext() {
+        if (!this.context) {
+            const Context = window.AudioContext || window.webkitAudioContext;
+            if (!Context) return null;
+            this.context = new Context();
+            for (const name of Object.keys(this.files)) {
+                this.buffers[name] = this.files[name]
+                    .then(bytes => bytes && this.context.decodeAudioData(bytes))
+                    .catch(err => {
+                        console.warn(`Could not decode sound "${name}".`, err.message);
+                        return null;
+                    });
+            }
+        }
+        // 'suspended' before the first sound, 'interrupted' after a phone call
+        if (this.context.state !== 'running') {
+            this.context.resume().catch(() => {});
+        }
+        return this.context;
+    }
+
+    async play(soundName) {
         if (this.muted) return;
 
-        const audio = this.sounds[soundName];
-        if (!audio) {
-            console.warn(`Sound "${soundName}" not found.`);
-            return;
+        // Must run straight away: browsers only start sound during a key press or tap
+        const context = this.startContext();
+        if (!context) return;
+        const buffer = await this.buffers[soundName];
+        if (!buffer) return;
+
+        const FADE = 0.01; // seconds; a sudden start or stop is heard as a click
+        const now = context.currentTime;
+
+        // Start over if the same sound is still playing
+        const previous = this.playing[soundName];
+        if (previous) {
+            previous.gain.gain.cancelScheduledValues(now);
+            previous.gain.gain.setTargetAtTime(0, now, FADE / 3);
+            previous.source.stop(now + FADE);
         }
 
-        // Reset to beginning if already playing
-        audio.currentTime = 0;
+        const source = context.createBufferSource();
+        const gain = context.createGain();
+        const end = now + buffer.duration;
+        source.buffer = buffer;
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(1, now + FADE);
+        gain.gain.setValueAtTime(1, Math.max(now + FADE, end - FADE));
+        gain.gain.linearRampToValueAtTime(0, end);
+        source.connect(gain).connect(context.destination);
 
-        // Play and handle errors
-        audio.play().catch(err => {
-            console.warn(`Could not play sound "${soundName}":`, err.message);
-        });
+        const entry = { source, gain };
+        this.playing[soundName] = entry;
+        source.onended = () => {
+            if (this.playing[soundName] === entry) delete this.playing[soundName];
+        };
+        source.start(now);
     }
 
     toggleMute() {
