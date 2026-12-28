@@ -192,6 +192,15 @@
         }, 50);
     }
 
+    // For someone who is signed in: say it and show it on screen for a while.
+    // Two messages in a row would replace each other in the live region, so
+    // whatever belongs together has to be passed as one.
+    function tellSignedInUser(message) {
+        if (!message || !window.app) return;
+        clearTimeout(announceTimer);
+        window.app.notify(message);
+    }
+
     function showError(message) {
         authError.textContent = message;
         authError.classList.remove('hidden');
@@ -408,7 +417,7 @@
                     app._getAuthToken = tokenGetter;
                     var uploaded = hasLocalData ? await app._doCloudSync() : true;
                     if (uploaded) clearDeviceOnly(uid);
-                    return uploaded ? (hasLocalData ? 'uploaded' : 'synced') : 'error';
+                    return uploaded ? (hasLocalData ? 'uploaded' : 'ready') : 'error';
                 }
 
                 // Merge using the app's data as it is right now, so edits made
@@ -434,16 +443,13 @@
             if (hasCloudData) {
                 app.loadFromCloud(cloudData);
                 app._getAuthToken = tokenGetter;
-                announce('Data synced from cloud.');
                 return 'synced';
             }
             app._getAuthToken = tokenGetter;
             if (hasLocalData) {
-                await app._doCloudSync();
-                announce('Data backed up to cloud.');
-                return 'uploaded';
+                return await app._doCloudSync() ? 'uploaded' : 'error';
             }
-            return 'synced';
+            return 'ready';
         } catch (error) {
             // Sync failure is non-fatal — the app keeps working with local data.
             console.warn('Database sync failed (app still works locally):', error);
@@ -453,12 +459,26 @@
 
     var lastMergeResult = null;
 
+    // The words that go with a normal sign-in or page load, after the greeting
+    // if there is one. 'ready' means sync is on but there was nothing to copy.
+    function syncSentence(result, greeting) {
+        switch (result) {
+            case 'synced': return 'Data synced from cloud.';
+            case 'uploaded': return 'Data backed up to cloud.';
+            case 'error': return 'We could not reach the cloud just now, so you are using the decks saved on this device.';
+            // The banner already says this on every visit, so only add it to a greeting
+            case 'device-only': return greeting ? 'Your decks are saved on this device only until you verify your email.' : '';
+            default: return '';
+        }
+    }
+
     // Turn a sync result into a message for people who just verified.
     function describeSyncResult(result) {
         switch (result) {
             case 'uploaded':
                 return { text: 'Cloud sync is on. Your decks are now backed up and will appear on any device where you sign in.', type: 'success' };
             case 'synced':
+            case 'ready':
                 return { text: 'Cloud sync is on. Your decks will now be backed up and appear on any device where you sign in.', type: 'success' };
             case 'merged': {
                 var r = lastMergeResult || { addedDecks: 0, keptBoth: 0, addedFolders: 0 };
@@ -641,13 +661,12 @@
 
         setLoading(signupSubmitBtn, true);
 
+        // The auth observer below says the greeting and sends the verification
+        // email. It handles new and existing accounts the same way.
+        pendingGreeting = 'Account created! Welcome to SparkDeck.';
         auth.createUserWithEmailAndPassword(email, password)
-            .then(function () {
-                // The verification email is sent by the auth observer below,
-                // which handles new and existing accounts the same way.
-                announce('Account created! Welcome to SparkDeck.');
-            })
             .catch(function (error) {
+                pendingGreeting = '';
                 showError(getFriendlyError(error.code));
             })
             .finally(function () {
@@ -677,11 +696,10 @@
 
         setLoading(loginSubmitBtn, true);
 
+        pendingGreeting = 'Signed in successfully! Welcome back.';
         auth.signInWithEmailAndPassword(email, password)
-            .then(function () {
-                announce('Signed in successfully! Welcome back.');
-            })
             .catch(function (error) {
+                pendingGreeting = '';
                 showError(getFriendlyError(error.code));
             })
             .finally(function () {
@@ -840,6 +858,9 @@
     var resolveAuthReady;
     var authReadyPromise = new Promise(function (resolve) { resolveAuthReady = resolve; });
     var justVerifiedEmail = false;
+    // Set by the sign-in and sign-up forms. Empty when the page loads with
+    // someone already signed in.
+    var pendingGreeting = '';
 
     auth.onAuthStateChanged(function (user) {
         authReady = true;
@@ -883,15 +904,29 @@
             // already refreshed the account, so still show the "sync is on" message.
             var wasUnverified = !user.emailVerified || justVerifiedEmail;
             justVerifiedEmail = false;
+
+            // The greeting waits for the sync, so both are heard as one message.
+            // On a slow connection it goes first by itself.
+            var greeting = pendingGreeting;
+            pendingGreeting = '';
+            var greetingTimer = setTimeout(function () {
+                if (isStillSignedInAs(user.uid)) tellSignedInUser(greeting);
+                greeting = '';
+            }, 5000);
+
             syncWithDatabase(user).then(function (result) {
+                clearTimeout(greetingTimer);
                 if (!isStillSignedInAs(user.uid)) return;
                 updateVerifyBanner(auth.currentUser);
-                if (wasUnverified && auth.currentUser.emailVerified) {
-                    var info = describeSyncResult(result);
-                    if (info) setCloudStatus(info.text, info.type);
-                } else if (result === 'merged' || result === 'too-large') {
-                    var info2 = describeSyncResult(result);
-                    if (info2) setCloudStatus(info2.text, info2.type);
+                var info = null;
+                if ((wasUnverified && auth.currentUser.emailVerified) || result === 'merged' || result === 'too-large') {
+                    info = describeSyncResult(result);
+                }
+                if (info) {
+                    // #cloud-sync-status is on screen and is spoken by itself
+                    setCloudStatus((greeting + ' ' + info.text).trim(), info.type);
+                } else {
+                    tellSignedInUser((greeting + ' ' + syncSentence(result, greeting)).trim());
                 }
             });
 
