@@ -718,6 +718,7 @@ this.syncToCloud();    // Debounced PUT to api-data (2-second delay)
 - **High Contrast**: Black/white/yellow, overrides dark mode. Always set `color` and `background` together in `body.high-contrast` rules; setting only one is what hid text before. Aim for 7:1 text and 3:1 borders and focus rings
 - **Font Size**: 4 levels via CSS classes on body
 - **Reduced Motion**: Disables transitions/animations
+- **Color pairs in dark mode**: Set text and background together for every button style; `body.dark-mode button` gives all of them a blue fill otherwise. Normal and dark both aim for 4.5:1 text and 3:1 borders and focus rings
 
 ### Focus Management Checklist
 

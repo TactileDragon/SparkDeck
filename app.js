@@ -952,11 +952,8 @@ class SparkDeckApp {
     }
 
     applyDarkMode() {
-        if (this.settings.darkMode) {
-            document.body.classList.add('dark-mode');
-        } else {
-            document.body.classList.remove('dark-mode');
-        }
+        // High contrast overrides dark mode, also when dark mode is switched on after it
+        document.body.classList.toggle('dark-mode', this.settings.darkMode && !this.settings.highContrast);
     }
 
     updateDarkModeButton() {
