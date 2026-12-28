@@ -393,6 +393,9 @@
             left: 50%;
             transform: translate(-50%, -50%);
             width: min(600px, 90vw);
+            max-height: calc(100vh - 20px);
+            max-height: calc(100dvh - 20px);
+            overflow-y: auto;
             background: #fff;
             border: 2px solid #2471a3;
             border-radius: 8px;
@@ -901,7 +904,6 @@
         }
         .quiz-option.correct { border-color: #1e7b34; background: #d4edda; }
         .quiz-option.incorrect { border-color: #c0392b; background: #f8d7da; }
-        .quiz-option.disabled { pointer-events: none; }
         .quiz-option-letter {
             display: inline-flex;
             align-items: center;
@@ -955,7 +957,7 @@
         .quiz-mode-option:has(input:focus-visible) {
             outline: 3px solid #1f5f99;
             outline-offset: 2px; }
-        .quiz-mode-option input[type="radio"] { width: auto; margin-right: 12px; margin-top: 3px; flex-shrink: 0; }
+        .quiz-mode-option input { width: auto; margin-right: 12px; margin-top: 3px; flex-shrink: 0; }
         .quiz-mode-label { display: flex; flex-direction: column; gap: 4px; }
         .quiz-mode-label strong { font-size: 16px; color: #2c3e50; }
         .quiz-mode-label span { font-size: 14px; color: #5a6570; }
@@ -2814,6 +2816,111 @@
         body.high-contrast .segmented input:checked:focus-visible + span {
             outline-color: #000000;
         }
+
+        /* ========================================
+           Quiz: after an answer, and the review
+           ======================================== */
+
+        /* The other options step back once the question is answered. Text and
+           background are set together, so they stay readable in every theme. */
+        .quiz-option.disabled {
+            cursor: not-allowed;
+        }
+        .quiz-option.disabled:not(.correct):not(.incorrect),
+        .quiz-written input[readonly],
+        .quiz-written button[aria-disabled="true"] {
+            background: #e9ecef;
+            color: #5a6570;
+            border: 2px dashed #6c757d;
+        }
+        .quiz-option.disabled:not(.correct):not(.incorrect) .quiz-option-letter {
+            background: #5a6570;
+            color: #ffffff;
+        }
+        .quiz-option-mark {
+            display: block;
+            font-weight: 700;
+        }
+        body.dark-mode .quiz-option.disabled:not(.correct):not(.incorrect),
+        body.dark-mode .quiz-written input[readonly],
+        body.dark-mode .quiz-written button[aria-disabled="true"] {
+            background: var(--bg-secondary);
+            color: #b4bcc8;
+            border: 2px dashed #8b93a7;
+        }
+        body.dark-mode .quiz-option.disabled:not(.correct):not(.incorrect) .quiz-option-letter {
+            background: #b4bcc8;
+            color: #1a1a2e;
+        }
+        body.high-contrast .quiz-option.disabled:not(.correct):not(.incorrect),
+        body.high-contrast .quiz-written input[readonly],
+        body.high-contrast .quiz-written button[aria-disabled="true"] {
+            background: #000000;
+            color: #cccccc;
+            border: 2px dashed #cccccc;
+        }
+        body.high-contrast .quiz-option.disabled:not(.correct):not(.incorrect) .quiz-option-letter {
+            background: #cccccc;
+            color: #000000;
+        }
+        body.dark-mode .quiz-option.disabled.correct,
+        body.dark-mode .quiz-option.disabled.incorrect,
+        body.high-contrast .quiz-option.disabled.correct,
+        body.high-contrast .quiz-option.disabled.incorrect {
+            color: #ffffff;
+        }
+
+        /* FlashFury mode: how the last answer went, above the next question */
+        .quiz-last-result {
+            text-align: center;
+            font-weight: 600;
+        }
+        .quiz-flashfury-option {
+            margin-top: 24px;
+        }
+        /* Review of the finished quiz */
+        .quiz-review-close {
+            align-self: center;
+        }
+        .quiz-review-item {
+            margin-bottom: 16px;
+            padding: 16px 20px;
+            background: #ffffff;
+            color: #2c3e50;
+            border: 2px solid #1e7b34;
+            border-left-width: 10px;
+            border-radius: 8px;
+            overflow-wrap: anywhere;
+        }
+        .quiz-review-item.incorrect {
+            border-color: #c0392b;
+        }
+        .quiz-review-item h3 {
+            margin: 0 0 8px;
+            font-size: 1.1em;
+        }
+        .quiz-review-item p {
+            margin: 0 0 4px;
+        }
+        .quiz-review-summary {
+            margin-bottom: 20px;
+        }
+        body.dark-mode .quiz-review-item {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border-color: var(--success-color);
+        }
+        body.dark-mode .quiz-review-item.incorrect {
+            border-color: var(--danger-color);
+        }
+        body.high-contrast .quiz-review-item {
+            background: #000000;
+            color: #ffffff;
+            border-color: #00ff00;
+        }
+        body.high-contrast .quiz-review-item.incorrect {
+            border-color: #ff8080;
+        }
 </style>
 </head>
 <body>
@@ -3304,16 +3411,17 @@ Mitochondria are the powerhouses of the cell."></textarea>
                 <h2 id="quiz-overlay-title">Quiz Mode</h2>
                 <button id="end-quiz-btn" type="button" class="mode-close-btn">Exit Quiz</button>
             </header>
-            <div class="progress" id="quiz-progress" aria-live="polite"></div>
+            <div class="progress" id="quiz-progress"></div>
             <div class="progress-bar">
                 <div class="progress-fill quiz-progress-fill" id="quiz-progress-fill" style="width: 0%"></div>
             </div>
 
             <div id="quiz-question-container" class="quiz-question-container">
+                <p id="quiz-last-result" class="quiz-review-item quiz-last-result hidden"></p>
                 <h3 class="quiz-question" id="quiz-question" tabindex="-1"></h3>
 
                 <!-- Multiple Choice Options -->
-                <div id="quiz-mc-options" class="quiz-options hidden" role="radiogroup" aria-label="Answer options">
+                <div id="quiz-mc-options" class="quiz-options hidden" role="group" aria-label="Answer options">
                 </div>
 
                 <!-- Written Answer Input -->
@@ -3324,7 +3432,7 @@ Mitochondria are the powerhouses of the cell."></textarea>
                 </div>
 
                 <!-- Feedback Area -->
-                <div id="quiz-feedback" class="quiz-feedback hidden" role="status" aria-live="polite">
+                <div id="quiz-feedback" class="quiz-feedback hidden">
                     <div id="quiz-feedback-text"></div>
                     <div id="quiz-correct-answer" class="quiz-correct-answer"></div>
                     <button id="quiz-next-btn" type="button">Next Question</button>
@@ -3339,10 +3447,28 @@ Mitochondria are the powerhouses of the cell."></textarea>
         <div class="mode-overlay-content quiz-results-content">
             <h2 id="quiz-results-title">Quiz Complete!</h2>
             <div class="quiz-score" id="quiz-score"></div>
-            <div class="quiz-score-breakdown" id="quiz-score-breakdown"></div>
+            <div class="quiz-score-breakdown" id="quiz-score-breakdown" tabindex="-1"></div>
             <div class="button-group quiz-results-actions">
-                <button id="quiz-retry-btn" type="button">Try Again</button>
-                <button id="quiz-back-btn" type="button">Back to Decks</button>
+                <button id="quiz-review-btn" type="button">Review Your Answers</button>
+                <button id="quiz-retry-btn" type="button" class="quiz-retry">Try Again</button>
+                <button id="quiz-back-btn" type="button" class="quiz-back">Back to Decks</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiz Review Overlay -->
+    <div id="quiz-review-overlay" class="mode-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="quiz-review-title">
+        <div class="mode-announcements sr-only" aria-live="polite" aria-atomic="true"></div>
+        <div class="mode-overlay-content">
+            <header class="mode-header">
+                <h2 id="quiz-review-title">Your Answers</h2>
+                <button type="button" class="quiz-review-close">Back to Results</button>
+            </header>
+            <p id="quiz-review-summary" class="quiz-review-summary" tabindex="-1"></p>
+            <div id="quiz-review-list"></div>
+            <div class="button-group quiz-results-actions">
+                <button type="button" class="quiz-retry">Try Again</button>
+                <button type="button" class="quiz-back">Back to Decks</button>
             </div>
         </div>
     </div>
@@ -3425,6 +3551,9 @@ Mitochondria are the powerhouses of the cell."></textarea>
                     <li><strong>Multiple Choice:</strong> pick the right answer from 4 options.</li>
                     <li><strong>Written:</strong> type your answer. Small differences in spelling and punctuation are accepted.</li>
                     <li><strong>Mixed:</strong> a random mix of both.</li>
+                    <li>After you answer, the answers are dimmed and you land on the Next Question button, which also tells you whether you were right.</li>
+                    <li><strong>FlashFury Mode:</strong> a fast quiz. The next question comes up as soon as you answer, right or wrong, and you are told how you did on the way. Check its box when you choose the type of quiz. It works with all three, and this device remembers your choice.</li>
+                    <li>Your score comes at the end. Select <strong>Review Your Answers</strong> to go through every question with your answer and the correct one. From the end of the review you can try the quiz again or go back to your decks.</li>
                     <li>A quiz fills the whole window too, including your results. Select <strong>Exit Quiz</strong> or press Escape to leave early.</li>
                 </ul>
 
