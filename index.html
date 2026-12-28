@@ -2139,6 +2139,11 @@
             font-weight: 700;
         }
 
+        /* The mouse alone draws no second line over the tab's own border */
+        .nav-tab:hover:not(:focus-visible) {
+            outline: none;
+        }
+
         body.dark-mode .nav-tab,
         body.dark-mode .nav-tab:hover {
             background: #1f5f99;
