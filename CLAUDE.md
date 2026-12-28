@@ -384,7 +384,7 @@ Sophisticated exam-like quiz system with three modes:
 - Multiple choice lands on the question; a written quiz lands in the answer box after question 1. The question and the box are replaced for every question (`replaceWithFresh()`), because focusing something that already has focus is not spoken
 - After an answer the options are `aria-disabled` (not `disabled`), and the choice and the right answer are marked in words
 
-**FlashFury mode** (`settings.flashFury`, off by default): `finishQuizAnswer()` skips the feedback step and passes the result to the next question's label. `showNotice()` shows it on screen
+**FlashFury mode** (`settings.flashFury`, off by default): `finishQuizAnswer()` skips the feedback step and passes the result to the next question's label. The same words stay above the question in `#quiz-last-result`
 
 **Review**: `quizAnswers` records every question asked. "Review Your Answers" on the results screen opens `#quiz-review-overlay`, one heading per question. Escape goes back to the results
 
