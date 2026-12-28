@@ -547,7 +547,7 @@ npm start              # Uses server.js on port 8000
 - Try/catch for localStorage and API operations
 - Console.warn() for non-critical errors
 - Graceful degradation (localStorage fallback if cloud sync fails)
-- User-facing error messages via `announce()`
+- User-facing errors, warnings, and results via `notify()`, which announces the message and shows it on screen in `#notice`. `announce()` alone is only heard, so use it when the screen already shows the change
 
 **Async Patterns**:
 - Async/await for API calls and cloud sync
