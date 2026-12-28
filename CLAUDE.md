@@ -377,7 +377,7 @@ Sophisticated exam-like quiz system with three modes:
 
 - **Multiple Choice**: Pick from 4 options with smart distractor generation
 - **Written**: Type answer with fuzzy matching (80% keyword threshold, punctuation/whitespace tolerant)
-- **Mixed**: Randomly alternates between both
+- **Mixed**: Half of each, in a random order
 
 **What is heard** (keep to one utterance per step):
 - Focus moves on every step, and the speech for a focus change cuts off a live region. So whatever must be heard is part of what gets focus, never an `announce()` beside it: the question's `aria-label` holds "Question 2 of 5: ...", the Next button's holds "Correct! Next Question", and the results open on the score line

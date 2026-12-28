@@ -3113,6 +3113,10 @@ class SparkDeckApp {
         this.quizMode = mode;
         const shouldShuffle = deck.shuffle !== false;
         this.quizCards = shouldShuffle ? this.shuffleArray(deck.cards) : [...deck.cards];
+        // Half of each type in a random order, so a mixed quiz never comes out all one type
+        const offset = Math.random() < 0.5 ? 0 : 1;
+        this.quizMixedTypes = this.shuffleArray(
+            this.quizCards.map((_, i) => ((i + offset) % 2 ? 'mc' : 'written')));
         this.quizCurrentIndex = 0;
         this.quizScore = 0;
         this.quizAnswers = [];
@@ -3287,7 +3291,7 @@ class SparkDeckApp {
         // Determine question type for this card
         let questionType = this.quizMode;
         if (this.quizMode === 'mixed') {
-            questionType = Math.random() < 0.5 ? 'mc' : 'written';
+            questionType = this.quizMixedTypes[this.quizCurrentIndex];
         }
         this.currentQuestionType = questionType;
 
