@@ -658,6 +658,13 @@ body.mode-open {
 .mode-overlay .flashcard {
     flex: 1 0 auto;
 }
+.mode-overlay-content.quiz-results-content {
+    justify-content: center;
+}
+.study-controls button[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
 
 .mode-header {
     display: flex;
@@ -850,7 +857,6 @@ body.mode-open {
 /* Quiz Results */
 .quiz-results-content {
     text-align: center;
-    justify-content: center;
 }
 
 .quiz-score {
@@ -1111,8 +1117,7 @@ body.mode-open {
 }
 
 /* Disabled button styles */
-button:disabled,
-button[aria-disabled="true"] {
+button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
