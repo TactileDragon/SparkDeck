@@ -2355,6 +2355,11 @@ body.high-contrast .nav-tab:not([aria-selected="true"]):focus {
     border-color: #ffff00;
 }
 
+/* The mouse alone draws no blue line over the tab's own border */
+body.high-contrast .nav-tab:hover:not(:focus-visible) {
+    outline: none;
+}
+
 /* Folder cards: the whole card is one big button */
 body.high-contrast .folder-card-button {
     background: transparent;
