@@ -259,6 +259,7 @@ class SparkDeckApp {
         this.quizTitle = document.getElementById('quiz-overlay-title');
         this.quizProgress = document.getElementById('quiz-progress');
         this.quizProgressFill = document.getElementById('quiz-progress-fill');
+        this.quizLastResult = document.getElementById('quiz-last-result');
         this.quizQuestion = document.getElementById('quiz-question');
         this.quizMcOptions = document.getElementById('quiz-mc-options');
         this.quizWrittenInput = document.getElementById('quiz-written-input');
@@ -3071,10 +3072,12 @@ class SparkDeckApp {
     openQuizModeModal() {
         return new Promise((resolve) => {
             this.modalTitle.textContent = 'Choose Quiz Mode';
-            this.modalDesc.textContent = this.settings.flashFury
-                ? 'Select how you want to be quizzed. FlashFury mode is on, so the quiz moves on after every answer.'
-                : 'Select how you want to be quizzed.';
+            const flashFuryNote = 'FlashFury mode is on, so the quiz moves on after every answer.';
+            this.modalDesc.textContent = 'Select how you want to be quizzed.'
+                + (this.settings.flashFury ? ` ${flashFuryNote}` : '');
+            // The description above is for screen readers only, so show the note as well
             this.modalContent.innerHTML = `
+                ${this.settings.flashFury ? `<p class="quiz-mode-note" aria-hidden="true">${flashFuryNote}</p>` : ''}
                 <div class="quiz-mode-options" role="radiogroup" aria-label="Quiz mode options">
                     <label class="quiz-mode-option">
                         <input type="radio" name="quiz-mode" value="mc" checked>
@@ -3310,6 +3313,10 @@ class SparkDeckApp {
         this.quizFeedback.classList.add('hidden');
         this.quizFeedback.classList.remove('correct', 'incorrect');
         this.quizAnswered = false;
+        // In FlashFury mode the last result stays above the question, to see or go back to
+        this.quizLastResult.textContent = lastResult;
+        this.quizLastResult.classList.toggle('hidden', !lastResult);
+        this.quizLastResult.classList.toggle('incorrect', lastResult !== 'Correct!');
 
         const spoken = `Question ${current} of ${total}: ${this.currentQuizQuestion.question}`;
         const spokenOnArrival = lastResult ? `${lastResult} ${spoken}` : spoken;
@@ -3553,7 +3560,6 @@ class SparkDeckApp {
         const result = isCorrect ? 'Correct!'
             : correctAnswer.length <= 80 ? `Incorrect. The correct answer was: ${this.endSentence(correctAnswer)}`
             : 'Incorrect. The correct answer is in your review.';
-        this.showNotice(result);
         this.nextQuizQuestion(result);
     }
 

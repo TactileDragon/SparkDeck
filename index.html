@@ -2867,6 +2867,14 @@
             color: #ffffff;
         }
 
+        /* FlashFury mode: how the last answer went, above the next question */
+        .quiz-last-result {
+            text-align: center;
+            font-weight: 600;
+        }
+        .quiz-mode-note {
+            margin: 0 0 16px;
+        }
         /* Review of the finished quiz */
         .quiz-review-close {
             align-self: center;
@@ -3417,6 +3425,7 @@ Mitochondria are the powerhouses of the cell."></textarea>
             </div>
 
             <div id="quiz-question-container" class="quiz-question-container">
+                <p id="quiz-last-result" class="quiz-review-item quiz-last-result hidden"></p>
                 <h3 class="quiz-question" id="quiz-question" tabindex="-1"></h3>
 
                 <!-- Multiple Choice Options -->

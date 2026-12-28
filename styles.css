@@ -2792,6 +2792,14 @@ body.high-contrast .quiz-option.disabled.incorrect {
     color: #ffffff;
 }
 
+/* FlashFury mode: how the last answer went, above the next question */
+.quiz-last-result {
+    text-align: center;
+    font-weight: 600;
+}
+.quiz-mode-note {
+    margin: 0 0 16px;
+}
 /* Review of the finished quiz */
 .quiz-review-close {
     align-self: center;
