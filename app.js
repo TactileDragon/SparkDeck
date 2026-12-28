@@ -153,6 +153,7 @@ class SparkDeckApp {
         this.quizCurrentIndex = 0;
         this.quizScore = 0;
         this.quizAnswered = false;
+        this.quizAnswers = []; // What was asked and answered, for the review
         this.originalDeckIndex = null; // Track which deck we're quizzing
         this.currentQuizQuestion = null; // Smart question data for current card
         this.currentQuestionType = null; // 'mc' or 'written' for current question
@@ -178,6 +179,7 @@ class SparkDeckApp {
         this.renderDecks();
         this.updateMuteButton();
         this.updateStatsToggleButton();
+        this.updateFlashFuryButton();
         this.applyStatsTabVisibility();
         this.applyAllVisionSettings();
         this.renderStats();
@@ -273,8 +275,15 @@ class SparkDeckApp {
         this.quizResultsTitle = document.getElementById('quiz-results-title');
         this.quizScoreEl = document.getElementById('quiz-score');
         this.quizScoreBreakdown = document.getElementById('quiz-score-breakdown');
+        this.quizReviewBtn = document.getElementById('quiz-review-btn');
         this.quizRetryBtn = document.getElementById('quiz-retry-btn');
         this.quizBackBtn = document.getElementById('quiz-back-btn');
+
+        // Quiz review elements
+        this.quizReviewOverlay = document.getElementById('quiz-review-overlay');
+        this.quizReviewTitle = document.getElementById('quiz-review-title');
+        this.quizReviewSummary = document.getElementById('quiz-review-summary');
+        this.quizReviewList = document.getElementById('quiz-review-list');
 
         // Other elements
         this.decksList = document.getElementById('decks-list');
@@ -293,6 +302,9 @@ class SparkDeckApp {
 
         // Sound control
         this.muteToggleBtn = document.getElementById('mute-toggle-btn');
+
+        // Quiz settings
+        this.flashFuryBtn = document.getElementById('flashfury-btn');
 
         // Vision settings elements
         this.darkModeBtn = document.getElementById('dark-mode-btn');
@@ -434,6 +446,8 @@ class SparkDeckApp {
                     e.preventDefault();
                     if (this.isHelpOpen()) {
                         this.closeHelpModal();
+                    } else if (this.activeMode === this.quizReviewOverlay) {
+                        this.closeQuizReview();
                     } else {
                         this.endQuiz();
                     }
@@ -525,6 +539,11 @@ class SparkDeckApp {
             this.muteToggleBtn.addEventListener('click', () => this.toggleMute());
         }
 
+        // FlashFury mode toggle
+        if (this.flashFuryBtn) {
+            this.flashFuryBtn.addEventListener('click', () => this.toggleFlashFury());
+        }
+
         // Vision settings toggles
         if (this.darkModeBtn) {
             this.darkModeBtn.addEventListener('click', () => this.toggleDarkMode());
@@ -550,17 +569,24 @@ class SparkDeckApp {
         if (this.quizSubmitAnswer) {
             this.quizSubmitAnswer.addEventListener('click', () => this.submitWrittenAnswer());
         }
-        if (this.quizAnswerInput) {
-            this.quizAnswerInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
+        if (this.quizWrittenInput) {
+            // On the wrapper, because every question gets a new answer box
+            this.quizWrittenInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && e.target === this.quizAnswerInput) {
                     e.preventDefault();
-                    this.submitWrittenAnswer();
+                    if (!e.repeat) this.submitWrittenAnswer();
                 }
             });
         }
         if (this.quizNextBtn) {
             this.quizNextBtn.addEventListener('click', () => this.nextQuizQuestion());
         }
+        if (this.quizReviewBtn) {
+            this.quizReviewBtn.addEventListener('click', () => this.openQuizReview());
+        }
+        document.querySelectorAll('.quiz-review-close').forEach(btn => {
+            btn.addEventListener('click', () => this.closeQuizReview());
+        });
         if (this.quizRetryBtn) {
             this.quizRetryBtn.addEventListener('click', () => this.retryQuiz());
         }
@@ -911,8 +937,13 @@ class SparkDeckApp {
     // for a warning, an error, or a result that nothing else on screen shows.
     notify(message) {
         this.announce(message);
+        this.showNotice(message);
+    }
+
+    // The on-screen half of notify(). The box is aria-hidden, so call this alone
+    // only when the same words are spoken another way.
+    showNotice(message) {
         if (!this.notice) return;
-        // The box is aria-hidden: announce() has already spoken the same words
         this.notice.textContent = message;
         this.notice.classList.remove('hidden');
         clearTimeout(this._noticeTimer);
@@ -931,6 +962,8 @@ class SparkDeckApp {
             const saved = localStorage.getItem('sparkdeck-settings');
             const defaults = {
                 statsEnabled: true,
+                // Kept on this device only: user_settings has no column for it
+                flashFury: false,
                 // Vision settings
                 darkMode: false,
                 fontSize: 'medium', // 'small', 'medium', 'large', 'extra-large'
@@ -942,6 +975,7 @@ class SparkDeckApp {
             console.warn('Could not load settings:', error);
             return {
                 statsEnabled: true,
+                flashFury: false,
                 darkMode: false,
                 fontSize: 'medium',
                 highContrast: false,
@@ -959,6 +993,23 @@ class SparkDeckApp {
             console.warn('Could not save settings:', error);
             return false;
         }
+    }
+
+    // FlashFury mode: the quiz goes on by itself after every answer
+    toggleFlashFury() {
+        this.settings.flashFury = !this.settings.flashFury;
+        this.saveSettings();
+        this.updateFlashFuryButton();
+        this.announce(this.settings.flashFury ? 'FlashFury mode enabled' : 'FlashFury mode disabled');
+    }
+
+    updateFlashFuryButton() {
+        if (!this.flashFuryBtn) return;
+        const isOn = this.settings.flashFury;
+        this.flashFuryBtn.textContent = isOn ? 'On' : 'Off';
+        this.flashFuryBtn.setAttribute('aria-label', isOn
+            ? 'FlashFury mode enabled. Click to disable.'
+            : 'FlashFury mode disabled. Click to enable.');
     }
 
     // Vision settings methods
@@ -1138,6 +1189,7 @@ class SparkDeckApp {
         this.applyAllVisionSettings();
         this.applyStatsTabVisibility();
         this.updateStatsToggleButton();
+        this.updateFlashFuryButton();
     }
 
     // Send all current data to the database.
@@ -3019,7 +3071,9 @@ class SparkDeckApp {
     openQuizModeModal() {
         return new Promise((resolve) => {
             this.modalTitle.textContent = 'Choose Quiz Mode';
-            this.modalDesc.textContent = 'Select how you want to be quizzed.';
+            this.modalDesc.textContent = this.settings.flashFury
+                ? 'Select how you want to be quizzed. FlashFury mode is on, so the quiz moves on after every answer.'
+                : 'Select how you want to be quizzed.';
             this.modalContent.innerHTML = `
                 <div class="quiz-mode-options" role="radiogroup" aria-label="Quiz mode options">
                     <label class="quiz-mode-option">
@@ -3076,6 +3130,7 @@ class SparkDeckApp {
         this.quizCards = shouldShuffle ? this.shuffleArray(deck.cards) : [...deck.cards];
         this.quizCurrentIndex = 0;
         this.quizScore = 0;
+        this.quizAnswers = [];
         this.quizAnswered = false;
         this.originalDeckIndex = deckIndex;
         this.currentQuizQuestion = null;
@@ -3084,9 +3139,7 @@ class SparkDeckApp {
         this.quizTitle.textContent = `Quiz: ${deck.name}`;
         this.openMode(this.quizOverlay, deckIndex);
 
-        // Start on the question itself; later questions go straight to the answer
-        this.displayQuizQuestion({ focusAnswer: false });
-        this.quizQuestion.focus();
+        this.displayQuizQuestion({ first: true });
         this.announce(`Started ${mode === 'mc' ? 'multiple choice' : mode === 'written' ? 'written' : 'mixed'} quiz on "${deck.name}" with ${deck.cards.length} questions.`);
     }
 
@@ -3225,7 +3278,11 @@ class SparkDeckApp {
         return useAn ? 'an' : 'a';
     }
 
-    displayQuizQuestion({ focusAnswer = true } = {}) {
+    // Show the current question and move focus to it. What focus lands on carries
+    // everything to be heard: the result of the last answer (FlashFury mode only),
+    // the place in the quiz, and the question. A live region can't do that here,
+    // because the speech for the focus change cuts it off.
+    displayQuizQuestion({ first = false, lastResult = '' } = {}) {
         const card = this.quizCards[this.quizCurrentIndex];
         const total = this.quizCards.length;
         const current = this.quizCurrentIndex + 1;
@@ -3237,6 +3294,9 @@ class SparkDeckApp {
 
         // Generate smart question
         this.currentQuizQuestion = this.generateSmartQuestion(card);
+        // Leaving out "a" or "an" can leave two spaces in a row
+        this.currentQuizQuestion.question = this.currentQuizQuestion.question.replace(/\s+/g, ' ');
+        this.quizQuestion = this.replaceWithFresh(this.quizQuestion);
         this.quizQuestion.textContent = this.currentQuizQuestion.question;
 
         // Determine question type for this card
@@ -3251,17 +3311,28 @@ class SparkDeckApp {
         this.quizFeedback.classList.remove('correct', 'incorrect');
         this.quizAnswered = false;
 
-        // Announce question for screen readers before focusing on answers
-        this.announce(`Question ${current} of ${total}: ${this.currentQuizQuestion.question}`);
+        const spoken = `Question ${current} of ${total}: ${this.currentQuizQuestion.question}`;
+        const spokenOnArrival = lastResult ? `${lastResult} ${spoken}` : spoken;
+        this.quizQuestion.setAttribute('aria-label', spoken);
 
         if (questionType === 'mc') {
-            this.showMultipleChoice(card, focusAnswer);
+            this.showMultipleChoice(card);
         } else {
-            this.showWrittenInput(focusAnswer);
+            this.showWrittenInput();
         }
+
+        // After the first question, a written quiz goes straight to the answer box
+        const target = questionType === 'written' && !first ? this.quizAnswerInput : this.quizQuestion;
+        const labelAfterwards = target === this.quizQuestion ? spoken : 'Type your answer';
+        target.setAttribute('aria-label', target === this.quizQuestion
+            ? spokenOnArrival
+            : `${spokenOnArrival} Type your answer`);
+        target.addEventListener('blur', () => target.setAttribute('aria-label', labelAfterwards), { once: true });
+        this.quizOverlay.scrollTop = 0;
+        target.focus();
     }
 
-    showMultipleChoice(correctCard, focusAnswer) {
+    showMultipleChoice(correctCard) {
         this.quizMcOptions.classList.remove('hidden');
         this.quizWrittenInput.classList.add('hidden');
 
@@ -3278,8 +3349,9 @@ class SparkDeckApp {
             btn.type = 'button';
             btn.className = 'quiz-option';
             btn.dataset.correct = opt.isCorrect;
+            btn.dataset.answer = opt.answer;
 
-            // Simple aria-label - question is announced separately when arriving
+            // Simple aria-label - the question has already been read on arrival
             btn.setAttribute('aria-label', `Option ${letter}: ${opt.answer}`);
 
             const letterSpan = document.createElement('span');
@@ -3300,13 +3372,13 @@ class SparkDeckApp {
         // Add event listeners to options
         const optionBtns = this.quizMcOptions.querySelectorAll('.quiz-option');
         optionBtns.forEach(btn => {
-            btn.addEventListener('click', () => this.selectMCOption(btn, optionBtns));
+            btn.addEventListener('click', (e) => {
+                // In FlashFury mode the second half of a double-click would
+                // otherwise answer the next question
+                if (e.detail > 1) return;
+                this.selectMCOption(btn, optionBtns);
+            });
         });
-
-        // Delay focus so screen reader announces question first
-        if (focusAnswer && optionBtns.length > 0) {
-            setTimeout(() => optionBtns[0].focus(), 100);
-        }
     }
 
     generateMCOptions(correctCard) {
@@ -3396,38 +3468,49 @@ class SparkDeckApp {
 
         const isCorrect = selectedBtn.dataset.correct === 'true';
 
-        // Mark all options as disabled
+        // Dim every option. aria-disabled, not disabled, so they can still be
+        // read, and the right answer and the choice are marked in words too.
         allBtns.forEach(btn => {
+            const isRight = btn.dataset.correct === 'true';
+            const isChoice = btn === selectedBtn;
             btn.classList.add('disabled');
-            if (btn.dataset.correct === 'true') {
-                btn.classList.add('correct');
-            }
+            btn.classList.toggle('correct', isRight);
+            btn.classList.toggle('incorrect', isChoice && !isRight);
+            btn.setAttribute('aria-disabled', 'true');
+            if (!isRight && !isChoice) return;
+
+            const mark = isChoice
+                ? (isRight ? 'Your answer, correct' : 'Your answer, incorrect')
+                : 'Correct answer';
+            btn.setAttribute('aria-label', `${btn.getAttribute('aria-label')}. ${mark}`);
+            const markSpan = document.createElement('span');
+            markSpan.className = 'quiz-option-mark';
+            markSpan.textContent = mark;
+            btn.querySelector('.quiz-option-text').appendChild(markSpan);
         });
 
-        if (isCorrect) {
-            this.quizScore++;
-            this.soundManager.play('correct');
-            selectedBtn.classList.add('correct');
-        } else {
-            this.soundManager.play('wrong');
-            selectedBtn.classList.add('incorrect');
-        }
-
-        // Use smart question answer for feedback display
-        const correctAnswer = this.currentQuizQuestion.answerForDisplay;
-        this.showQuizFeedback(isCorrect, correctAnswer);
+        this.finishQuizAnswer(isCorrect, selectedBtn.dataset.answer);
     }
 
-    showWrittenInput(focusAnswer) {
+    showWrittenInput() {
         this.quizMcOptions.classList.add('hidden');
         this.quizWrittenInput.classList.remove('hidden');
+        this.quizSubmitAnswer.removeAttribute('aria-disabled');
+
+        this.quizAnswerInput = this.replaceWithFresh(this.quizAnswerInput);
         this.quizAnswerInput.value = '';
-
-        // Simple aria-label - question is announced separately when arriving
+        this.quizAnswerInput.readOnly = false;
         this.quizAnswerInput.setAttribute('aria-label', 'Type your answer');
+    }
 
-        // Delay focus so screen reader announces question first
-        if (focusAnswer) setTimeout(() => this.quizAnswerInput.focus(), 100);
+    // Swap an element for an empty copy of itself. Focusing something that has
+    // focus already is silent, and in FlashFury mode the question or the answer
+    // box still has it: pressing Enter keeps it, and Safari doesn't move focus to
+    // a button that is tapped or clicked.
+    replaceWithFresh(element) {
+        const fresh = element.cloneNode();
+        element.replaceWith(fresh);
+        return fresh;
     }
 
     submitWrittenAnswer() {
@@ -3440,26 +3523,51 @@ class SparkDeckApp {
         }
 
         this.quizAnswered = true;
-        // Use smart question answer for validation
-        const correctAnswer = this.currentQuizQuestion.answer;
-        const displayAnswer = this.currentQuizQuestion.answerForDisplay;
-        const isCorrect = this.checkWrittenAnswer(userAnswer, correctAnswer);
+        this.quizAnswerInput.readOnly = true;
+        this.quizSubmitAnswer.setAttribute('aria-disabled', 'true');
 
-        if (isCorrect) {
-            this.quizScore++;
-            this.soundManager.play('correct');
-        } else {
-            this.soundManager.play('wrong');
+        // Use smart question answer for validation
+        const isCorrect = this.checkWrittenAnswer(userAnswer, this.currentQuizQuestion.answer);
+        this.finishQuizAnswer(isCorrect, userAnswer);
+    }
+
+    // Score an answer, keep it for the review, and show the result or, in
+    // FlashFury mode, go straight on.
+    finishQuizAnswer(isCorrect, userAnswer) {
+        const correctAnswer = this.currentQuizQuestion.answerForDisplay;
+        if (isCorrect) this.quizScore++;
+        this.quizAnswers.push({
+            question: this.currentQuizQuestion.question,
+            userAnswer,
+            correctAnswer,
+            isCorrect,
+        });
+        this.soundManager.play(isCorrect ? 'correct' : 'wrong');
+
+        if (!this.settings.flashFury) {
+            this.showQuizFeedback(isCorrect, correctAnswer);
+            return;
         }
 
-        this.showQuizFeedback(isCorrect, displayAnswer);
+        // A long answer would hold up a fast quiz, so it waits for the review
+        const result = isCorrect ? 'Correct!'
+            : correctAnswer.length <= 80 ? `Incorrect. The correct answer was: ${this.endSentence(correctAnswer)}`
+            : 'Incorrect. The correct answer is in your review.';
+        this.showNotice(result);
+        this.nextQuizQuestion(result);
+    }
+
+    // Add a full stop unless the text already ends in one, so speech pauses there
+    endSentence(text) {
+        return /[.!?]$/.test(text) ? text : `${text}.`;
     }
 
     checkWrittenAnswer(userAnswer, correctAnswer) {
         // Normalize both strings for comparison
         const normalize = (str) => str.toLowerCase().trim()
             .replace(/[^\w\s]/g, '') // Remove punctuation
-            .replace(/\s+/g, ' '); // Normalize whitespace
+            .replace(/\s+/g, ' ') // Normalize whitespace
+            .replace(/^(the|an|a) (?=.)/, ''); // "Sock" is as good as "The sock"
 
         const normalizedUser = normalize(userAnswer);
         const normalizedCorrect = normalize(correctAnswer);
@@ -3467,14 +3575,21 @@ class SparkDeckApp {
         // Exact match
         if (normalizedUser === normalizedCorrect) return true;
 
+        // Numbers can't be close enough: "3 dots" is not "4 dots"
+        const hasDigit = (word) => /\d/.test(word);
+        const givenWords = normalizedUser.split(' ');
+        if (!normalizedCorrect.split(' ').filter(hasDigit).every(n => givenWords.includes(n))) return false;
+
         // Check if user answer contains all key words from correct answer (80%+ match)
         const correctWords = normalizedCorrect.split(' ').filter(w => w.length > 2);
-        const userWords = normalizedUser.split(' ');
+        const userWords = givenWords.filter(w => w.length > 2);
 
         if (correctWords.length === 0) return normalizedUser === normalizedCorrect;
 
         const matchedWords = correctWords.filter(word =>
-            userWords.some(uw => uw.includes(word) || word.includes(uw))
+            // Part of a word counts only if it is most of the word
+            userWords.some(uw => uw.includes(word) ||
+                (word.includes(uw) && uw.length >= word.length * 0.6))
         );
 
         return matchedWords.length / correctWords.length >= 0.8;
@@ -3492,21 +3607,30 @@ class SparkDeckApp {
             this.quizCorrectAnswer.textContent = '';
         }
 
+        // The result is part of the button's name, so it is spoken together with
+        // the focus change. As an announcement, the focus speech cut it off.
+        const isLast = this.quizCurrentIndex === this.quizCards.length - 1;
+        const next = isLast ? 'See Results' : 'Next Question';
+        this.quizNextBtn.textContent = next;
+        this.quizNextBtn.setAttribute('aria-label', isCorrect
+            ? `Correct! ${next}`
+            : `Incorrect. The correct answer was: ${this.endSentence(correctAnswer)} ${next}`);
         this.quizNextBtn.focus();
-        this.announce(isCorrect ? 'Correct!' : `Incorrect. The correct answer was: ${correctAnswer}`);
     }
 
-    nextQuizQuestion() {
+    // lastResult is what to say first about the answer just given. Only FlashFury
+    // mode passes it, because otherwise it has already been heard.
+    nextQuizQuestion(lastResult = '') {
         this.quizCurrentIndex++;
 
         if (this.quizCurrentIndex >= this.quizCards.length) {
-            this.showQuizResults();
+            this.showQuizResults(lastResult);
         } else {
-            this.displayQuizQuestion();
+            this.displayQuizQuestion({ lastResult });
         }
     }
 
-    showQuizResults() {
+    showQuizResults(lastResult = '') {
         this.quizResultsTitle.textContent = `Quiz complete: ${this.modeReturn.deckName}`;
         this.openMode(this.quizResultsOverlay, this.originalDeckIndex);
 
@@ -3524,12 +3648,53 @@ class SparkDeckApp {
         this.quizScoreEl.textContent = `${percentage}%`;
         this.quizScoreEl.className = `quiz-score ${scoreClass}`;
 
-        this.quizScoreBreakdown.textContent = `You got ${correct} out of ${total} questions correct.`;
+        const lastAnswer = !lastResult ? ''
+            : lastResult === 'Correct!' ? 'Your last answer was correct. '
+            : 'Your last answer was incorrect. ';
+        this.quizScoreBreakdown.textContent = `${lastAnswer}You got ${correct} out of ${total} questions correct.`;
 
         this.soundManager.play(percentage >= 70 ? 'correct' : 'wrong');
-        this.announce(`Quiz complete! You scored ${percentage}%. ${correct} out of ${total} correct.`);
 
-        this.quizRetryBtn.focus();
+        // Land on the score itself, so nothing talks over it
+        this.quizScoreBreakdown.focus();
+    }
+
+    // Every question of the finished quiz, each under its own heading
+    openQuizReview() {
+        const total = this.quizAnswers.length;
+        const correct = this.quizAnswers.filter(a => a.isCorrect).length;
+        this.quizReviewTitle.textContent = `Your answers: ${this.modeReturn.deckName}`;
+        this.quizReviewSummary.textContent = `${correct} out of ${total} correct. Each question is a heading, so you can jump from one to the next.`;
+
+        this.quizReviewList.innerHTML = '';
+        const addLine = (item, text) => {
+            const p = document.createElement('p');
+            p.textContent = text;
+            item.appendChild(p);
+        };
+        this.quizAnswers.forEach((answer, idx) => {
+            const item = document.createElement('div');
+            item.className = `quiz-review-item ${answer.isCorrect ? 'correct' : 'incorrect'}`;
+
+            const heading = document.createElement('h3');
+            heading.textContent = `Question ${idx + 1}, ${answer.isCorrect ? 'correct' : 'incorrect'}: ${answer.question}`;
+            item.appendChild(heading);
+
+            addLine(item, `Your answer: ${answer.userAnswer}`);
+            // Also for a written answer that was close enough to count
+            if (answer.userAnswer.toLowerCase() !== answer.correctAnswer.toLowerCase()) {
+                addLine(item, `Correct answer: ${answer.correctAnswer}`);
+            }
+            this.quizReviewList.appendChild(item);
+        });
+
+        this.openMode(this.quizReviewOverlay, this.originalDeckIndex);
+        this.quizReviewSummary.focus();
+    }
+
+    closeQuizReview() {
+        this.openMode(this.quizResultsOverlay, this.originalDeckIndex);
+        this.quizReviewBtn.focus();
     }
 
     retryQuiz() {
@@ -3543,6 +3708,7 @@ class SparkDeckApp {
         // Reset quiz state
         this.quizMode = null;
         this.quizCards = [];
+        this.quizAnswers = [];
         this.quizCurrentIndex = 0;
         this.quizScore = 0;
 
@@ -3553,6 +3719,7 @@ class SparkDeckApp {
     exitQuizResults() {
         this.quizMode = null;
         this.quizCards = [];
+        this.quizAnswers = [];
         this.closeMode();
     }
 

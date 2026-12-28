@@ -253,6 +253,7 @@ class SparkDeckApp {
 ```javascript
 {
     statsEnabled: true,
+    flashFury: false,        // This device only: user_settings has no column for it
     darkMode: false,
     fontSize: 'medium',      // 'small' | 'medium' | 'large' | 'extra-large'
     highContrast: false,
@@ -377,6 +378,15 @@ Sophisticated exam-like quiz system with three modes:
 - **Multiple Choice**: Pick from 4 options with smart distractor generation
 - **Written**: Type answer with fuzzy matching (80% keyword threshold, punctuation/whitespace tolerant)
 - **Mixed**: Randomly alternates between both
+
+**What is heard** (keep to one utterance per step):
+- Focus moves on every step, and the speech for a focus change cuts off a live region. So whatever must be heard is part of what gets focus, never an `announce()` beside it: the question's `aria-label` holds "Question 2 of 5: ...", the Next button's holds "Correct! Next Question", and the results open on the score line
+- Multiple choice lands on the question; a written quiz lands in the answer box after question 1. The question and the box are replaced for every question (`replaceWithFresh()`), because focusing something that already has focus is not spoken
+- After an answer the options are `aria-disabled` (not `disabled`), and the choice and the right answer are marked in words
+
+**FlashFury mode** (`settings.flashFury`, off by default): `finishQuizAnswer()` skips the feedback step and passes the result to the next question's label. `showNotice()` shows it on screen
+
+**Review**: `quizAnswers` records every question asked. "Review Your Answers" on the results screen opens `#quiz-review-overlay`, one heading per question. Escape goes back to the results
 
 **Smart Question Generation** (app.js:2579):
 - Abbreviation detection: `LLM (Large Language Model)` becomes "What does LLM stand for?"
