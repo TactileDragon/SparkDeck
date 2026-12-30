@@ -2224,7 +2224,11 @@ class SparkDeckApp {
         // from the menu and pull focus back to the deck.
         const closeHandler = (e) => {
             if (!menu.contains(e.target) && e.target !== btn) {
-                this.closeDeckMenu(btn, menu);
+                // The click may have been on a control that took focus or opened a
+                // dialog. Only bring focus back if it would otherwise be lost.
+                const focused = document.activeElement;
+                const focusLost = !focused || focused === document.body || menu.contains(focused);
+                this.closeDeckMenu(btn, menu, focusLost);
             }
         };
         menu._outsideClickHandler = closeHandler;
