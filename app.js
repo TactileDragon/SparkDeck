@@ -2219,17 +2219,25 @@ class SparkDeckApp {
         const firstItem = menu.querySelector('[role="menuitem"]');
         if (firstItem) firstItem.focus();
 
-        // Close on outside click
+        // Close on outside click. closeDeckMenu() takes this listener off again, however
+        // the menu closes. Left on, it would catch the first click in a dialog opened
+        // from the menu and pull focus back to the deck.
         const closeHandler = (e) => {
             if (!menu.contains(e.target) && e.target !== btn) {
                 this.closeDeckMenu(btn, menu);
-                document.removeEventListener('click', closeHandler);
             }
         };
-        setTimeout(() => document.addEventListener('click', closeHandler), 0);
+        menu._outsideClickHandler = closeHandler;
+        setTimeout(() => {
+            if (menu._outsideClickHandler === closeHandler) document.addEventListener('click', closeHandler);
+        }, 0);
     }
 
     closeDeckMenu(btn, menu, restoreFocus = true) {
+        if (menu._outsideClickHandler) {
+            document.removeEventListener('click', menu._outsideClickHandler);
+            menu._outsideClickHandler = null;
+        }
         menu.hidden = true;
         btn.setAttribute('aria-expanded', 'false');
         if (restoreFocus) {
