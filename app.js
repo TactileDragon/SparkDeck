@@ -145,6 +145,7 @@ class SparkDeckApp {
         this.currentCardIndex = 0;
         this.showingFront = true;
         this.tempCards = [];
+        this.notesCards = new WeakMap(); // card in tempCards -> the card its notes gave, before any edit
         this.creationMode = null;
 
         // Quiz state
@@ -232,6 +233,9 @@ class SparkDeckApp {
         this.notesInput = document.getElementById('notes-input');
         this.generateBtn = document.getElementById('generate-btn');
         this.generateStatus = document.getElementById('generate-status');
+        this.notesUnused = document.getElementById('notes-unused');
+        this.notesUnusedList = document.getElementById('notes-unused-list');
+        this.notesTitles = document.getElementById('notes-titles');
         this.cardFront = document.getElementById('card-front');
         this.cardBack = document.getElementById('card-back');
         this.cardMediaInput = document.getElementById('card-media');
@@ -367,6 +371,7 @@ class SparkDeckApp {
         this.autoMethodBtn.addEventListener('click', () => this.setCreationMode('auto'));
         this.manualMethodBtn.addEventListener('click', () => this.setCreationMode('manual'));
         this.generateBtn.addEventListener('click', () => this.generateCards());
+        this.notesInput.addEventListener('input', () => this.setNotesError(false));
         this.addCardBtn.addEventListener('click', () => this.addManualCard());
         this.saveDeckBtn.addEventListener('click', () => this.saveDeck());
         this.cancelDeckBtn.addEventListener('click', () => this.cancelDeck());
@@ -2515,97 +2520,115 @@ class SparkDeckApp {
         }
     }
 
-    // Show a visible message under the Generate button. The element is a
-    // role="status" live region, so screen readers hear it too.
+    // Show the result under the Generate button. generateCards() moves focus to
+    // it, so it is read once, by the focus change, and isn't a live region.
     setGenerateStatus(message, type) {
         if (!this.generateStatus) return;
         this.generateStatus.classList.remove('is-error', 'is-success');
         if (type) this.generateStatus.classList.add(`is-${type}`);
         this.generateStatus.textContent = message || '';
+        if (!message) {
+            this.setNotesError(false);
+            this.showUnusedNotes([], []);
+        }
+    }
+
+    // While the notes box has a problem, the message is read with the box itself
+    setNotesError(isError) {
+        if (isError) {
+            this.notesInput.setAttribute('aria-invalid', 'true');
+            this.notesInput.setAttribute('aria-describedby', 'generate-status');
+        } else {
+            this.notesInput.removeAttribute('aria-invalid');
+            this.notesInput.removeAttribute('aria-describedby');
+        }
     }
 
     generateCards() {
-        const notes = this.notesInput.value.trim();
-        if (!notes) {
-            this.setGenerateStatus('Please paste your study notes into the box above first.', 'error');
+        const notes = this.notesInput.value;
+        this.setGenerateStatus('');
+        if (!notes.trim()) {
+            this.setGenerateStatus('The box is empty. Paste your study notes into it first.', 'error');
+            this.setNotesError(true);
             this.notesInput.focus();
             return;
         }
 
-        const newCards = this.parseNotes(notes);
+        const { cards, unused, headings } = new NotesReader().read(notes);
 
-        if (newCards.length === 0) {
-            this.setGenerateStatus(
-                'No cards could be made from these notes. Put each item on its own line, as either a question ending in a question mark with the answer on the next line, "Term: definition", or "Term - definition". Open Help for more examples.',
-                'error'
-            );
-            this.soundManager.play('wrong');
-            return;
-        }
+        // The notes stay in the box, so people can fix a line and generate again.
+        // Cards that these notes already gave are not added twice, even if they
+        // have been edited since.
+        const keyOf = card => `${card.front}\n${card.back}`;
+        const have = new Set(this.tempCards.map(card => this.notesCards.get(card)).filter(Boolean));
+        const newCards = cards.filter(card => !have.has(keyOf(card)));
+        const repeats = cards.length - newCards.length;
+        newCards.forEach(card => this.notesCards.set(card, keyOf(card)));
 
         // Add to any cards already in this deck instead of replacing them.
-        this.tempCards = (this.tempCards || []).concat(newCards);
-        this.showPreview();
+        this.tempCards = this.tempCards.concat(newCards);
+        if (newCards.length) this.showPreview();
+        this.showUnusedNotes(unused, headings);
 
-        const made = `${newCards.length} card${newCards.length !== 1 ? 's' : ''}`;
-        this.setGenerateStatus(
-            `Made ${made}. This deck now has ${this.tempCards.length} card${this.tempCards.length !== 1 ? 's' : ''}. Check them in the Cards Preview below, then select Save Deck. Cards are not saved until you do.`,
-            'success'
-        );
-        if (this.cardsPreview && typeof this.cardsPreview.scrollIntoView === 'function') {
-            const reduce = this.settings.reducedMotion ||
-                (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-            this.cardsPreview.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+        const words = [];
+        if (newCards.length) {
+            words.push(`Made ${this.countCards(newCards.length)}${this.tempCards.length > newCards.length ? `, so this deck now has ${this.tempCards.length}` : ''}.`);
+        } else if (repeats) {
+            words.push(`No new cards. The ${this.countCards(repeats)} from these notes ${repeats === 1 ? 'is' : 'are'} already in this deck.`);
+        } else {
+            words.push('No cards could be made from these notes.');
         }
+        if (unused.length) {
+            const kind = new Set(unused.map(item => item.line)).size === unused.length ? 'line' : 'part';
+            words.push(`${unused.length} ${kind}${unused.length === 1 ? ' was' : 's were'} not used, and ${unused.length === 1 ? 'is' : 'are'} listed next with the reason.`);
+        } else if (cards.length) {
+            words.push('Nothing was left out.');
+        }
+        if (newCards.length) words.push('Check the cards below, then select Save Deck.');
+        this.setGenerateStatus(words.join(' '), cards.length ? 'success' : 'error');
+        if (!cards.length) this.soundManager.play('wrong');
+        this.generateStatus.focus();
     }
 
-    parseNotes(notes) {
-        const cards = [];
-        const lines = notes.split('\n').map(line => line.trim()).filter(line => line);
-
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i];
-
-            if (line.includes('?') && i + 1 < lines.length) {
-                const question = line;
-                const answer = lines[i + 1];
-                if (!answer.includes('?')) {
-                    cards.push({ front: question, back: answer });
-                    i++;
-                }
-            }
-            else if (line.toLowerCase().startsWith('definition:')) {
-                const term = line.substring(11).trim();
-                if (i + 1 < lines.length) {
-                    const definition = lines[i + 1];
-                    cards.push({ front: `What is ${term}?`, back: definition });
-                    i++;
-                }
-            }
-            else if (/\s[-\u2013\u2014]\s/.test(line) && !line.includes('?') && !line.includes(':')) {
-                // "Term - definition" (hyphen, en dash, or em dash with spaces around it)
-                const match = line.match(/^(.+?)\s[-\u2013\u2014]\s(.+)$/);
-                if (match) {
-                    const term = match[1].trim();
-                    const definition = match[2].trim();
-                    if (term && definition.length > 10) {
-                        cards.push({ front: `What is ${term}?`, back: definition });
-                    }
-                }
-            }
-            else if (line.includes(':') && !line.includes('?')) {
-                const parts = line.split(':');
-                if (parts.length >= 2) {
-                    const term = parts[0].trim();
-                    const definition = parts.slice(1).join(':').trim();
-                    if (definition.length > 10) {
-                        cards.push({ front: `What is ${term}?`, back: definition });
-                    }
-                }
-            }
+    // List the lines that made no card, each with the reason and a way back to it
+    showUnusedNotes(unused, headings) {
+        const most = 50;
+        this.notesUnused.classList.toggle('hidden', unused.length === 0);
+        this.notesUnusedList.innerHTML = '';
+        unused.slice(0, most).forEach(item => {
+            const text = item.text.replace(/\s+/g, ' ');
+            const row = document.createElement('li');
+            const words = document.createElement('p');
+            words.textContent = `Line ${item.line}: \u201c${text.length > 200 ? `${text.slice(0, 200)}...` : text}\u201d ${item.reason}`;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'secondary-btn';
+            button.textContent = `Go to line ${item.line}`;
+            button.addEventListener('click', () => this.goToNotesLine(item.line, item.text));
+            row.append(words, button);
+            this.notesUnusedList.appendChild(row);
+        });
+        if (unused.length > most) {
+            const more = document.createElement('li');
+            more.textContent = `And ${unused.length - most} more. Fix some of these and generate again to see the rest.`;
+            this.notesUnusedList.appendChild(more);
         }
 
-        return cards;
+        const titles = headings.slice(0, most).map(item => item.text.replace(/[:.]$/, ''));
+        this.notesTitles.textContent = titles.length ? `Read as titles or page numbers, so not made into cards: ${titles.join('; ')}.` : '';
+    }
+
+    // Put the cursor at the end of a line in the notes box, ready to add to it
+    goToNotesLine(number, text) {
+        const lines = this.notesInput.value.split('\n');
+        if (number > lines.length) number = lines.length; // the notes got shorter since
+        const line = lines[number - 1];
+        const start = lines.slice(0, number - 1).join('\n').length + (number > 1 ? 1 : 0);
+        const found = line.indexOf(text);
+        const end = start + (found >= 0 ? found + text.length : line.trimEnd().length);
+        this.notesInput.focus();
+        this.notesInput.setSelectionRange(end, end);
+        this.notesInput.scrollTop = this.notesInput.scrollHeight * Math.max(0, number - 3) / lines.length;
     }
 
     addManualCard() {
@@ -2627,6 +2650,8 @@ class SparkDeckApp {
 
         if (this.editingCardIndex !== null) {
             // Update existing card
+            const before = this.tempCards[this.editingCardIndex];
+            if (this.notesCards.has(before)) this.notesCards.set(cardData, this.notesCards.get(before));
             this.tempCards[this.editingCardIndex] = cardData;
             this.notify(`Card ${this.editingCardIndex + 1} updated.`);
             this.editingCardIndex = null;

@@ -49,6 +49,7 @@
 Flashcards-app/
 ├── index.html                  # SPA shell (HTML structure + inline styles + auth UI)
 ├── app.js                      # Core application logic (SparkDeckApp + SoundManager)
+├── notes-reader.js             # Turns pasted notes into cards (NotesReader), loaded before app.js
 ├── auth.js                     # Firebase authentication flow
 ├── firebase-config.js          # Firebase project configuration
 ├── styles.css                  # External stylesheet (theming, dark mode, high contrast)
@@ -88,6 +89,10 @@ Flashcards-app/
   - Modal prototype methods (lines 3128-3262)
   - Import/export methods (lines 3264-3567)
 - **Key Classes**: `SoundManager`, `SparkDeckApp`
+
+#### `notes-reader.js`
+- **Purpose**: `new NotesReader().read(text)` returns `{ cards, unused, headings }`. Plain rules, in the browser, no network and no DOM, so it can be run in Node on its own
+- Every line ends up in one of the three lists, so nothing is dropped silently. Keep it that way
 
 #### `index.html` (~2,312 lines)
 - **Purpose**: SPA shell with auth UI, inline styles, and app structure
@@ -347,13 +352,14 @@ class SparkDeckApp {
 - Empty state handling
 
 ### 3. Card Creation & Editing (app.js:2052-2374)
-**Auto-Generate Mode** (app.js:2126-2180):
-- Parse plain text notes into flashcards
-- Patterns recognized:
-  - `Question? \n Answer`
-  - `Definition: Term \n Explanation`
-  - `Term: Definition`
-- Minimum definition length: 10 characters
+**Auto-Generate Mode** (`generateCards()` in app.js, `NotesReader` in notes-reader.js):
+- Understands terms and meanings (colon, dash, equals), questions with answers after them, Q/A labels, titles and nested lists, tables, answer keys and multiple choice, dates, and plain sentences ("X is Y", "X controls Y")
+- Writes the question from the wording of the note ("What does the nucleus do?", "Who was...", "When was..."). It has no knowledge of the subject. "the" and "a" are only added when the notes or a word list say so, because a wrong article is heard every time
+- A front never contains a colon that wasn't in the notes: `generateSmartQuestion()` would take it for "Term: definition"
+- Lines it couldn't use are listed under the button with the reason and a "Go to line" button (`showUnusedNotes()`). Titles and page numbers are named separately, as they are not a problem
+- After generating, focus moves to `#generate-status`, so the result is heard as one utterance. It is not a live region
+- The notes stay in the box. `notesCards` remembers which note each card came from, so generating again doesn't add a card twice, even after it was edited
+- No lookbehind in its regular expressions: iOS before 16.4 would refuse to load the whole file
 
 **Manual Mode** (app.js:2183-2250):
 - Front/back text input
