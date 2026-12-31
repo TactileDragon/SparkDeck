@@ -388,6 +388,13 @@ Sophisticated exam-like quiz system with three modes:
 
 **Review**: `quizAnswers` records every question asked. "Review Your Answers" on the results screen opens `#quiz-review-overlay`, one heading per question. Escape goes back to the results
 
+**Practice What You Missed**: a button on the results and at the end of the review (`.quiz-practice`, hidden when nothing was missed). `startPractice()` asks the missed questions again in the same quiz view, and `startPracticeRound()` repeats the ones still missed until none are left. `practiceRound` is 0 in an ordinary quiz
+- The wording and the type (multiple choice or written) are the ones that were missed, kept in `quizAnswers`, because `generateSmartQuestion()` can word the same card differently each time
+- Wrong answers come from `quizPool`, the whole deck, since a round can be a single card
+- Rounds follow each other without a stop, so a written round never leaves the answer box in FlashFury mode. The first question of a round says "Round 2, question 1 of 3"
+- In FlashFury mode a long correct answer is always spoken in practice, because the question is about to come back
+- Nothing is saved: closing the results forgets what was missed
+
 **Smart Question Generation** (app.js:2579):
 - Abbreviation detection: `LLM (Large Language Model)` becomes "What does LLM stand for?"
 - Reverse abbreviation: `Large Language Model (LLM)` becomes "Spell out: LLM"
