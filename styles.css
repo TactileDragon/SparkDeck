@@ -2013,6 +2013,17 @@ button:disabled,
     border: 2px dashed #6c757d;
     opacity: 1;
 }
+/* A menu item that isn't available yet still takes focus, so it needs both looks */
+.deck-menu-item[aria-disabled="true"] {
+    background: #e9ecef;
+    color: #5a6570;
+    border: 2px dashed #6c757d;
+    cursor: not-allowed;
+}
+.deck-menu-item[aria-disabled="true"]:focus {
+    background: #2471a3;
+    color: white;
+}
 
 /* --- Tabs: labels always readable, selected or not --- */
 .nav-tabs {

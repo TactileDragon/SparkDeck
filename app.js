@@ -2131,7 +2131,7 @@ class SparkDeckApp {
                          aria-labelledby="${menuBtnId}"
                          hidden>
                         <button type="button" role="menuitem" class="deck-menu-item" data-action="study" data-deck-index="${deckIndex}">Study</button>
-                        <button type="button" role="menuitem" class="deck-menu-item" data-action="quiz" data-deck-index="${deckIndex}" ${quizBlocked ? `disabled aria-describedby="quiz-note-${deckIndex}"` : ''}>Quiz${quizBlocked ? ' (needs 4 cards)' : ''}</button>
+                        <button type="button" role="menuitem" class="deck-menu-item" data-action="quiz" data-deck-index="${deckIndex}" ${quizBlocked ? `aria-disabled="true" aria-describedby="quiz-count-${deckIndex}"` : ''}>Quiz${quizBlocked ? ' (needs 4 cards)' : ''}</button>
                         <button type="button" role="menuitem" class="deck-menu-item" data-action="edit" data-deck-index="${deckIndex}">Edit Cards</button>
                         <button type="button" role="menuitem" class="deck-menu-item" data-action="export" data-deck-index="${deckIndex}">Export Backup File (JSON)</button>
                         <button type="button" role="menuitem" class="deck-menu-item" data-action="export-csv" data-deck-index="${deckIndex}">Export Spreadsheet (CSV)</button>
@@ -2148,7 +2148,7 @@ class SparkDeckApp {
                 <button type="button" class="deck-study-btn" data-deck-index="${deckIndex}" aria-label="Study deck ${safeName}">Study</button>
                 <button type="button" class="deck-quiz-btn" data-deck-index="${deckIndex}" aria-label="Quiz deck ${safeName}" ${quizBlocked ? `disabled aria-describedby="quiz-note-${deckIndex}"` : ''}>Quiz</button>
             </div>
-            ${quizBlocked ? `<p id="quiz-note-${deckIndex}" class="quiz-disabled-note">Quiz unlocks at 4 cards. This deck has ${deck.cards.length}, so add ${4 - deck.cards.length} more. To add cards, open the "Actions for ${safeName}" button next to the deck name and choose Edit Cards.</p>` : ''}
+            ${quizBlocked ? `<p id="quiz-note-${deckIndex}" class="quiz-disabled-note"><span id="quiz-count-${deckIndex}">Quiz unlocks at 4 cards. This deck has ${deck.cards.length}, so add ${4 - deck.cards.length} more.</span> To add cards, open the "Actions for ${safeName}" button next to the deck name and choose Edit Cards.</p>` : ''}
         `;
 
         // Setup menu button
@@ -2164,6 +2164,12 @@ class SparkDeckApp {
         const menuItems = menu.querySelectorAll('[role="menuitem"]');
         menuItems.forEach(item => {
             item.addEventListener('click', (e) => {
+                // aria-disabled, not disabled: a disabled item can't take focus, and the
+                // arrow keys would stop there. Say why, and leave the menu open.
+                if (item.getAttribute('aria-disabled') === 'true') {
+                    this.notify('You need at least 4 cards to start a quiz.');
+                    return;
+                }
                 const action = e.target.dataset.action;
                 // Close menu first before any action. Study and Quiz start from the
                 // actions button, so focus can come back to it afterwards.
@@ -2219,17 +2225,29 @@ class SparkDeckApp {
         const firstItem = menu.querySelector('[role="menuitem"]');
         if (firstItem) firstItem.focus();
 
-        // Close on outside click
+        // Close on outside click. closeDeckMenu() takes this listener off again, however
+        // the menu closes. Left on, it would catch the first click in a dialog opened
+        // from the menu and pull focus back to the deck.
         const closeHandler = (e) => {
             if (!menu.contains(e.target) && e.target !== btn) {
-                this.closeDeckMenu(btn, menu);
-                document.removeEventListener('click', closeHandler);
+                // The click may have been on a control that took focus or opened a
+                // dialog. Only bring focus back if it would otherwise be lost.
+                const focused = document.activeElement;
+                const focusLost = !focused || focused === document.body || menu.contains(focused);
+                this.closeDeckMenu(btn, menu, focusLost);
             }
         };
-        setTimeout(() => document.addEventListener('click', closeHandler), 0);
+        menu._outsideClickHandler = closeHandler;
+        setTimeout(() => {
+            if (menu._outsideClickHandler === closeHandler) document.addEventListener('click', closeHandler);
+        }, 0);
     }
 
     closeDeckMenu(btn, menu, restoreFocus = true) {
+        if (menu._outsideClickHandler) {
+            document.removeEventListener('click', menu._outsideClickHandler);
+            menu._outsideClickHandler = null;
+        }
         menu.hidden = true;
         btn.setAttribute('aria-expanded', 'false');
         if (restoreFocus) {
