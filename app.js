@@ -154,6 +154,10 @@ class SparkDeckApp {
         this.quizScore = 0;
         this.quizAnswered = false;
         this.quizAnswers = []; // What was asked and answered, for the review
+        this.quizPool = []; // Every card in the deck, for wrong answers to choose from
+        this.practiceRound = 0; // 0 in a quiz, 1 and up while practicing missed questions
+        this.practiceQuestions = []; // The missed answers being asked again this round
+        this.quizRoundStart = 0; // Where this round begins in quizAnswers
         this.originalDeckIndex = null; // Track which deck we're quizzing
         this.currentQuizQuestion = null; // Smart question data for current card
         this.currentQuestionType = null; // 'mc' or 'written' for current question
@@ -579,7 +583,10 @@ class SparkDeckApp {
         document.querySelectorAll('.quiz-review-close').forEach(btn => {
             btn.addEventListener('click', () => this.closeQuizReview());
         });
-        // Both are on the results and at the end of the review
+        // These three are on the results and at the end of the review
+        document.querySelectorAll('.quiz-practice').forEach(btn => {
+            btn.addEventListener('click', () => this.startPractice());
+        });
         document.querySelectorAll('.quiz-retry').forEach(btn => {
             btn.addEventListener('click', () => this.retryQuiz());
         });
@@ -3184,6 +3191,10 @@ class SparkDeckApp {
         this.quizCurrentIndex = 0;
         this.quizScore = 0;
         this.quizAnswers = [];
+        this.quizPool = deck.cards;
+        this.practiceRound = 0;
+        this.practiceQuestions = [];
+        this.quizRoundStart = 0;
         this.quizAnswered = false;
         this.originalDeckIndex = deckIndex;
         this.currentQuizQuestion = null;
@@ -3194,6 +3205,41 @@ class SparkDeckApp {
 
         this.displayQuizQuestion({ first: true });
         this.announce(`Started ${mode === 'mc' ? 'multiple choice' : mode === 'written' ? 'written' : 'mixed'} quiz on "${deck.name}" with ${deck.cards.length} questions.`);
+    }
+
+    // The questions answered wrong in this quiz, or in this round of practice
+    missedAnswers() {
+        return this.quizAnswers.slice(this.quizRoundStart).filter(a => !a.isCorrect);
+    }
+
+    // Practice What You Missed: ask only the missed questions again, round after
+    // round, until every one has been answered right.
+    startPractice() {
+        const missed = this.missedAnswers();
+        if (missed.length === 0) return;
+
+        this.soundManager.play('enterStudy');
+        this.practiceRound = 0;
+        this.quizAnswers = [];
+
+        this.quizTitle.textContent = `Practice: ${this.modeReturn.deckName}`;
+        this.openMode(this.quizOverlay, this.originalDeckIndex);
+        this.startPracticeRound(missed, { first: true });
+    }
+
+    startPracticeRound(missed, { first = false, lastResult = '' } = {}) {
+        const justAsked = missed[missed.length - 1];
+        const shouldShuffle = this.decks[this.originalDeckIndex].shuffle !== false;
+        const questions = shouldShuffle ? this.shuffleArray(missed) : [...missed];
+        // Don't open a round with the question that closed the last one
+        if (questions.length > 1 && questions[0] === justAsked) questions.push(questions.shift());
+
+        this.practiceRound++;
+        this.practiceQuestions = questions;
+        this.quizCards = questions.map(q => q.card);
+        this.quizRoundStart = this.quizAnswers.length;
+        this.quizCurrentIndex = 0;
+        this.displayQuizQuestion({ first, lastResult });
     }
 
     /**
@@ -3341,12 +3387,18 @@ class SparkDeckApp {
         const current = this.quizCurrentIndex + 1;
         const progress = Math.round((current / total) * 100);
 
+        // Practice asks the very question that was missed, in the same way
+        const missed = this.practiceQuestions[this.quizCurrentIndex];
+
         // Update progress
-        this.quizProgress.textContent = `Question ${current} of ${total}`;
+        this.quizPlace = this.practiceRound
+            ? `Round ${this.practiceRound}, question ${current}`
+            : `Question ${current}`;
+        this.quizProgress.textContent = `${this.quizPlace} of ${total}`;
         this.quizProgressFill.style.width = `${progress}%`;
 
         // Generate smart question
-        this.currentQuizQuestion = this.generateSmartQuestion(card);
+        this.currentQuizQuestion = missed ? missed.smartQuestion : this.generateSmartQuestion(card);
         // Leaving out "a" or "an" can leave two spaces in a row
         this.currentQuizQuestion.question = this.currentQuizQuestion.question.replace(/\s+/g, ' ');
         this.quizQuestion = this.replaceWithFresh(this.quizQuestion);
@@ -3354,7 +3406,9 @@ class SparkDeckApp {
 
         // Determine question type for this card
         let questionType = this.quizMode;
-        if (this.quizMode === 'mixed') {
+        if (missed) {
+            questionType = missed.type;
+        } else if (this.quizMode === 'mixed') {
             questionType = this.quizMixedTypes[this.quizCurrentIndex];
         }
         this.currentQuestionType = questionType;
@@ -3368,7 +3422,9 @@ class SparkDeckApp {
         this.quizLastResult.classList.toggle('hidden', !lastResult);
         this.quizLastResult.classList.toggle('incorrect', lastResult !== 'Correct!');
 
-        const spoken = `Question ${current} of ${total}: ${this.currentQuizQuestion.question}`;
+        // The round is only worth hearing when it is new
+        const place = current === 1 ? this.quizPlace : `Question ${current}`;
+        const spoken = `${place} of ${total}: ${this.currentQuizQuestion.question}`;
         const spokenOnArrival = lastResult ? `${lastResult} ${spoken}` : spoken;
         this.quizQuestion.setAttribute('aria-label', spoken);
 
@@ -3454,7 +3510,7 @@ class SparkDeckApp {
             const abbrevPattern = /^([A-Z]{2,10})\s*\(([^)]+)\)/i;
             const reversePattern = /^(.+?)\s*\(([A-Z]{2,10})\)/i;
 
-            this.quizCards.forEach(card => {
+            this.quizPool.forEach(card => {
                 if (card === correctCard) return;
 
                 let match = card.front.match(abbrevPattern);
@@ -3486,7 +3542,7 @@ class SparkDeckApp {
 
         // If we don't have enough distractors, fall back to card backs
         if (distractors.length < 3) {
-            const otherCards = this.quizCards.filter(c =>
+            const otherCards = this.quizPool.filter(c =>
                 c !== correctCard && c.back.toLowerCase() !== correctAnswer.toLowerCase()
             );
             const shuffledOthers = this.shuffleArray(otherCards);
@@ -3594,10 +3650,15 @@ class SparkDeckApp {
         const correctAnswer = this.currentQuizQuestion.answerForDisplay;
         if (isCorrect) this.quizScore++;
         this.quizAnswers.push({
+            place: this.quizPlace,
             question: this.currentQuizQuestion.question,
             userAnswer,
             correctAnswer,
             isCorrect,
+            // For asking it again in practice
+            card: this.quizCards[this.quizCurrentIndex],
+            smartQuestion: this.currentQuizQuestion,
+            type: this.currentQuestionType,
         });
         this.soundManager.play(isCorrect ? 'correct' : 'wrong');
 
@@ -3606,9 +3667,10 @@ class SparkDeckApp {
             return;
         }
 
-        // A long answer would hold up a fast quiz, so it waits for the review
+        // A long answer would hold up a fast quiz, so it waits for the review. In
+        // practice it can't wait: the same question is about to come back.
         const result = isCorrect ? 'Correct!'
-            : correctAnswer.length <= 80 ? `Incorrect. The correct answer was: ${this.endSentence(correctAnswer)}`
+            : this.practiceRound || correctAnswer.length <= 80 ? `Incorrect. The correct answer was: ${this.endSentence(correctAnswer)}`
             : 'Incorrect. The correct answer is in your review.';
         this.nextQuizQuestion(result);
     }
@@ -3764,7 +3826,9 @@ class SparkDeckApp {
         // The result is part of the button's name, so it is spoken together with
         // the focus change. As an announcement, the focus speech cut it off.
         const isLast = this.quizCurrentIndex === this.quizCards.length - 1;
-        const next = isLast ? 'See Results' : 'Next Question';
+        const next = !isLast ? 'Next Question'
+            : this.practiceRound && this.missedAnswers().length > 0 ? 'Next Round'
+            : 'See Results';
         this.quizNextBtn.textContent = next;
         this.quizNextBtn.setAttribute('aria-label', isCorrect
             ? `Correct! ${next}`
@@ -3777,14 +3841,33 @@ class SparkDeckApp {
     nextQuizQuestion(lastResult = '') {
         this.quizCurrentIndex++;
 
-        if (this.quizCurrentIndex >= this.quizCards.length) {
-            this.showQuizResults(lastResult);
-        } else {
+        if (this.quizCurrentIndex < this.quizCards.length) {
             this.displayQuizQuestion({ lastResult });
+            return;
+        }
+        const missed = this.missedAnswers();
+        if (this.practiceRound && missed.length > 0) {
+            this.startPracticeRound(missed, { lastResult });
+        } else {
+            this.showQuizResults(lastResult);
         }
     }
 
     showQuizResults(lastResult = '') {
+        const missedCount = this.missedAnswers().length;
+        document.querySelectorAll('.quiz-practice').forEach(btn => {
+            btn.classList.toggle('hidden', missedCount === 0);
+            btn.textContent = `Practice What You Missed: ${missedCount} ${missedCount === 1 ? 'question' : 'questions'}`;
+        });
+        document.querySelectorAll('.quiz-retry').forEach(btn => {
+            btn.textContent = this.practiceRound ? 'Try the Whole Quiz Again' : 'Try Again';
+        });
+
+        if (this.practiceRound) {
+            this.showPracticeResults(lastResult);
+            return;
+        }
+
         this.quizResultsTitle.textContent = `Quiz complete: ${this.modeReturn.deckName}`;
         this.openMode(this.quizResultsOverlay, this.originalDeckIndex);
 
@@ -3813,7 +3896,23 @@ class SparkDeckApp {
         this.quizScoreBreakdown.focus();
     }
 
-    // Every question of the finished quiz, each under its own heading
+    // Practice only ends once everything is right, so there is no percentage
+    showPracticeResults(lastResult) {
+        this.quizResultsTitle.textContent = `Practice complete: ${this.modeReturn.deckName}`;
+        this.openMode(this.quizResultsOverlay, this.originalDeckIndex);
+
+        const count = this.quizAnswers.filter(a => a.isCorrect).length;
+        const rounds = this.practiceRound === 1 ? '1 round' : `${this.practiceRound} rounds`;
+        this.quizScoreEl.textContent = `${count} of ${count}`;
+        this.quizScoreEl.className = 'quiz-score excellent';
+        this.quizScoreBreakdown.textContent =
+            `${lastResult ? 'Correct! ' : ''}You got every question you missed right, in ${rounds}.`;
+
+        this.soundManager.play('correct');
+        this.quizScoreBreakdown.focus();
+    }
+
+    // Every question of the finished quiz or practice, each under its own heading
     openQuizReview() {
         const total = this.quizAnswers.length;
         const correct = this.quizAnswers.filter(a => a.isCorrect).length;
@@ -3826,12 +3925,12 @@ class SparkDeckApp {
             p.textContent = text;
             item.appendChild(p);
         };
-        this.quizAnswers.forEach((answer, idx) => {
+        this.quizAnswers.forEach(answer => {
             const item = document.createElement('div');
             item.className = `quiz-review-item ${answer.isCorrect ? 'correct' : 'incorrect'}`;
 
             const heading = document.createElement('h3');
-            heading.textContent = `Question ${idx + 1}, ${answer.isCorrect ? 'correct' : 'incorrect'}: ${answer.question}`;
+            heading.textContent = `${answer.place}, ${answer.isCorrect ? 'correct' : 'incorrect'}: ${answer.question}`;
             item.appendChild(heading);
 
             addLine(item, `Your answer: ${answer.userAnswer}`);
