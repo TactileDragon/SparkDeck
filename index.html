@@ -2348,6 +2348,29 @@
             background: #e8f5ec;
             color: #12401d;
         }
+        .notes-unused {
+            margin-top: 16px;
+        }
+        .notes-unused h4 {
+            margin: 0 0 4px;
+        }
+        .notes-unused ul {
+            margin: 0;
+            padding-left: 24px;
+        }
+        .notes-unused li {
+            margin-bottom: 14px;
+            overflow-wrap: anywhere;
+        }
+        .notes-unused li p {
+            margin: 0 0 6px;
+        }
+        .notes-titles {
+            margin: 12px 0 0;
+        }
+        .notes-titles:empty {
+            display: none;
+        }
         body.dark-mode .inline-status {
             background: var(--bg-tertiary);
             color: var(--text-primary);
@@ -3232,13 +3255,17 @@
                 <div id="auto-input" class="section hidden">
                     <label for="notes-input">Paste your study notes here:</label>
                     <textarea id="notes-input" rows="10" placeholder="Example:
-What is photosynthesis?
-Photosynthesis is the process by which plants convert light energy into chemical energy.
-
-Definition: Mitochondria
-Mitochondria are the powerhouses of the cell."></textarea>
+Mitosis: how one cell becomes two identical cells
+What is the capital of France?
+Paris"></textarea>
                     <button id="generate-btn" type="button">Generate Cards from Notes</button>
-                    <p id="generate-status" class="inline-status" role="status" aria-live="polite"></p>
+                    <p id="generate-status" class="inline-status" tabindex="-1"></p>
+                    <div id="notes-unused" class="notes-unused hidden">
+                        <h4 id="notes-unused-heading">Not used</h4>
+                        <p class="setting-help">Change a line in the box above and generate again. Cards you already have are not made twice.</p>
+                        <ul id="notes-unused-list" aria-labelledby="notes-unused-heading"></ul>
+                    </div>
+                    <p id="notes-titles" class="notes-titles"></p>
                 </div>
 
                 <div id="manual-input" class="section hidden">
@@ -3540,13 +3567,19 @@ Mitochondria are the powerhouses of the cell."></textarea>
                     <li>Select <strong>Save Deck</strong>. If you try to leave with unsaved cards, SparkDeck asks before throwing them away.</li>
                 </ol>
                 <h3>Auto-generate from notes</h3>
-                <p>Paste your notes, then select Generate Cards from Notes. A message under the button tells you how many cards were made, or what went wrong. SparkDeck understands these layouts, one per line:</p>
+                <p>Paste your notes, then select Generate Cards from Notes. SparkDeck reads them on your own device, and does not send them anywhere to do it. You land on a message that says how many cards were made. After it comes a list of anything that was not used, with the reason, and a button that takes you to that line. You can fix the line and generate again, and cards you already have are not made twice.</p>
+                <p>These layouts work, and you can mix them:</p>
                 <ul>
-                    <li>A question ending in a question mark, with the answer on the next line.</li>
-                    <li><strong>Term: definition</strong> on a single line (the definition needs at least 10 characters).</li>
-                    <li><strong>Term - definition</strong> on a single line, using a dash with spaces around it.</li>
-                    <li><strong>Definition: term</strong> on one line, with the explanation on the next line.</li>
+                    <li><strong>A term and its meaning on one line:</strong> with a colon, a dash, or an equals sign between them, such as "Mitosis: how one cell becomes two". Short meanings are fine.</li>
+                    <li><strong>A question:</strong> with the answer after it on the same line, or on the lines below it. Labels such as Q: and A: are taken off.</li>
+                    <li><strong>A title with a list under it:</strong> such as "Stages of mitosis" and then each stage. You get one card for the whole list, and a card for each item that has a meaning.</li>
+                    <li><strong>Details under a term:</strong> such as "Function: makes ATP" under "Mitochondria", which asks for the function of mitochondria.</li>
+                    <li><strong>Plain sentences that say what something is or does:</strong> such as "The heart is a muscle that pumps blood."</li>
+                    <li><strong>Dates:</strong> such as "1865: the Civil War ends", which asks what happened in 1865.</li>
+                    <li><strong>Two columns:</strong> copied from a table or a spreadsheet, or exported from Quizlet.</li>
+                    <li><strong>Practice tests:</strong> lettered choices followed by the answer, or an answer key at the end.</li>
                 </ul>
+                <p>Bullets, numbers, and headings pasted from Word, Google Docs, or slides are understood and taken off the cards. The questions come from the wording of your notes, not from knowing the subject, so check them in the preview before you save.</p>
                 <h3>Create manually</h3>
                 <p>Type the front and back of the card. You can also paste a video link, such as a YouTube link. While studying, the link appears under the card when you flip to the back, and YouTube videos can be played right there.</p>
 
@@ -3634,6 +3667,7 @@ Mitochondria are the powerhouses of the cell."></textarea>
 
     <!-- Scripts: Firebase config must load first, then app logic, then auth -->
     <script src="firebase-config.js"></script>
+    <script src="notes-reader.js"></script>
     <script src="app.js"></script>
     <script src="auth.js"></script>
 </body>

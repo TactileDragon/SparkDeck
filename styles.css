@@ -2270,6 +2270,29 @@ body.high-contrast .verify-banner h2 {
     background: #e8f5ec;
     color: #12401d;
 }
+.notes-unused {
+    margin-top: 16px;
+}
+.notes-unused h4 {
+    margin: 0 0 4px;
+}
+.notes-unused ul {
+    margin: 0;
+    padding-left: 24px;
+}
+.notes-unused li {
+    margin-bottom: 14px;
+    overflow-wrap: anywhere;
+}
+.notes-unused li p {
+    margin: 0 0 6px;
+}
+.notes-titles {
+    margin: 12px 0 0;
+}
+.notes-titles:empty {
+    display: none;
+}
 body.dark-mode .inline-status {
     background: var(--bg-tertiary);
     color: var(--text-primary);
